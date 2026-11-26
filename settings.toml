@@ -1,7 +1,7 @@
 # Positions en cm, à remplacer par les altitudes réelles du parcours.
-START_PROPAGATION_HEIGHT = 20  # Premier scotch noir : ouverture de la trappe
-END_PROPAGATION_HEIGHT = 10    # Deuxieme scotch noir : fermeture de la trappe
-STOP_PROPAGATION_HEIGHT = 5   # EXEMPLE PROVISOIRE : troisieme repere / arret
+START_PROPAGATION_HEIGHT = 180  # Premier scotch noir : ouverture de la trappe
+END_PROPAGATION_HEIGHT = 165    # Deuxieme scotch noir : fermeture de la trappe
+STOP_PROPAGATION_HEIGHT = 150   # EXEMPLE PROVISOIRE : troisieme repere / arret
 
 # Puissances PWM des 3 phases, entre 1 et 100 %.
 # 100 % conserve le comportement précédent ; réduire avant les essais physiques.
