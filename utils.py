@@ -51,14 +51,16 @@ def stop():
 
 """
     :function set_trapdoor_position: bool
-    :description: This function sets the position of the trapdoor to a given angle (0-180) in degrees.
+    :description: This function sets the position of the trapdoor to a given angle (90-180) in degrees.
 """
 
 
 def set_trapdoor_position(degrees: int) -> bool:
-    if degrees < 0 or degrees > 180:
+    if not 90 <= degrees <= 180:
         return False
+    print(f"Setting trapdoor position to {degrees} degrees")
     trapdoor.set_angle(degrees)
+    time.sleep(0.5)
     return True
 
 
@@ -68,7 +70,7 @@ def set_trapdoor_position(degrees: int) -> bool:
 """
 
 
-def is_button_pressed(button: Sensor, precision: int = 40000) -> bool:
+def is_button_pressed(button: Sensor, precision: int = 30000) -> bool:
     return button.get_value() <= precision
 
 
@@ -160,7 +162,6 @@ def initialized_leds_state():
     wumons_leds.show()
 
 
-def in_action_leds_state():
-    # Set the LEDs to an in_action state (solid orange)
-    wumons_leds.fill(colour_from_rgb(255, 165, 0))  # Orange
+def set_mission_leds(red, green, blue):
+    wumons_leds.fill(colour_from_rgb(red, green, blue))
     wumons_leds.show()

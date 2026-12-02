@@ -29,21 +29,43 @@ BRIGHTNESS_SAMPLES = supervisor.get_setting("BRIGHTNESS_SAMPLES", 20)
 BRIGHTNESS_CONFIRM_SAMPLES = supervisor.get_setting("BRIGHTNESS_CONFIRM_SAMPLES", 2)
 MIN_BRIGHTNESS_SAMPLES = supervisor.get_setting("MIN_BRIGHTNESS_SAMPLES", 5)
 BRIGHTNESS_DETECTION_WINDOW = supervisor.get_setting("BRIGHTNESS_DETECTION_WINDOW", 1)
-TRAPDOOR_OPEN_ANGLE = supervisor.get_setting("TRAPDOOR_OPEN_ANGLE", 45)
+TRAPDOOR_OPEN_ANGLE = supervisor.get_setting("TRAPDOOR_OPEN_ANGLE", 135)
 SENSOR_READ_INTERVAL_S = supervisor.get_setting("SENSOR_READ_INTERVAL_S", 0.05)
 MAX_RUN_TIME_S = supervisor.get_setting("MAX_RUN_TIME_S", 120)
 
 NEOPIXEL_BRIGHTNESS = 0.2
 NEOPIXEL_AUTO_WRITE = False
-TRAPDOOR_GP = wumons.board.GP6
 TRAPDOOR_PULSE_RANGE = Servo.BIG_SERVO_PULSE
-START_BUTTON_GP = wumons.board.GP28
-BRIGHTNESS_SENSOR = wumons.board.GP26
+
+
+def _configured_pin(key, default):
+    number = supervisor.get_setting(key, default)
+    if type(number) is not int:
+        raise ValueError("{} doit contenir un numero de GPIO entier".format(key))
+    pin = getattr(wumons.board, "GP{}".format(number), None)
+    if pin is None:
+        raise ValueError("{} : GPIO {} indisponible".format(key, number))
+    return pin
+
+
+TRAPDOOR_GP = _configured_pin("TRAPDOOR_GP", 1)
+START_BUTTON_GP = _configured_pin("START_BUTTON_GP", 28)
+BRIGHTNESS_SENSOR = _configured_pin("BRIGHTNESS_SENSOR_GP", 26)
+
+MOTOR_PORT = supervisor.get_setting("MOTOR_PORT", "M2")
+_MOTOR_PINS = {
+    "M1": (wumons.board.GP20, wumons.board.GP21),
+    "M2": (wumons.board.GP10, wumons.board.GP11),
+    "M3": (wumons.board.GP14, wumons.board.GP15),
+    "M4": (wumons.board.GP12, wumons.board.GP13),
+}
+if MOTOR_PORT not in _MOTOR_PINS:
+    raise ValueError("MOTOR_PORT doit valoir M1, M2, M3 ou M4")
 
 wumons_leds = wumons.NeoPixel(wumons.board.GP22, 2, brightness=NEOPIXEL_BRIGHTNESS, auto_write=NEOPIXEL_AUTO_WRITE)
 wumons_music_player = AvailableMusics(wumons.board.GP9)
-motor = wumons.DCMotor(wumons.board.GP10, wumons.board.GP11)
+motor = wumons.DCMotor(*_MOTOR_PINS[MOTOR_PORT])
 trapdoor = Servo(TRAPDOOR_GP, TRAPDOOR_PULSE_RANGE)
 brightness_sensor = wumons.Sensor(BRIGHTNESS_SENSOR)
 start_button = wumons.Sensor(START_BUTTON_GP)
-distance_sensor = None  # Initialisation I2C dans code.py via utils.initialize_ultrasonic_sensor
+distance_sensor = None  # Initialisation I2C dans code.example.py via utils.initialize_ultrasonic_sensor

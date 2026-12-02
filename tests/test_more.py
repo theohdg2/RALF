@@ -44,13 +44,21 @@ class ExtraTests(unittest.TestCase):
             spec = importlib.util.spec_from_file_location('patched_wumons_motor', BASE / 'lib/wumons/motor.py')
             module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(module)
-            s = module.Servo('GP6')
-            s.set_pulse_width_range(300, 1900)
-            s.set_angle(45)
-            s.set_angle(0)
+            with unittest.mock.patch.dict(sys.modules, {'wumons': module}):
+                spec = importlib.util.spec_from_file_location('trapdoor_servo', BASE / 'servo.py')
+                servo_module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(servo_module)
+            s = servo_module.Servo('GP6', servo_module.Servo.BIG_SERVO_PULSE)
+            for angle in (90, 135, 180):
+                s.set_angle(angle)
+                self.assertEqual(s._driver.angle, angle)
+            for angle in (0, 89, 181, float("nan"), True, None):
+                with self.subTest(angle=angle), self.assertRaises(ValueError):
+                    s.set_angle(angle)
+                self.assertEqual(s._driver.angle, 180)
             self.assertEqual(AdafruitServo.init_calls, 1)
             self.assertEqual(s._driver.pulse_range, (300, 1900))
-            self.assertEqual(s.angle, 0)
+            self.assertEqual(s.angle, 180)
 
 
 if __name__ == '__main__':

@@ -25,6 +25,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+DEFAULT_INITIAL_HEIGHT_CM = 255.0
+SIMULATION_MARKER_HEIGHTS = {
+    "START_PROPAGATION_HEIGHT": 185,
+    "END_PROPAGATION_HEIGHT": 165,
+    "STOP_PROPAGATION_HEIGHT": 140,
+}
 
 PROFILES = {
     "standard": {
@@ -46,7 +52,7 @@ PROFILES = {
 
 @dataclass
 class SimParameters:
-    initial_height_cm: float = 60.0
+    initial_height_cm: float = DEFAULT_INITIAL_HEIGHT_CM
     speed_at_100_cm_s: float = 2.0
     marker_half_width_cm: float = 0.6
     cable_brightness: float = 60.0
@@ -187,6 +193,7 @@ class Simulator:
         fake_utils.set_trapdoor_position = lambda angle: self.current.set_trap(angle)
         fake_utils.play_music = lambda tune: self.current.event("music", tune)
         fake_utils.error_leds_state = lambda: self.current.event("error_leds", None)
+        fake_utils.set_mission_leds = lambda red, green, blue: None
 
         self._old_utils = sys.modules.get("utils")
         sys.modules["utils"] = fake_utils
@@ -353,10 +360,10 @@ def main(argv=None):
     parser.add_argument("--seed", type=int, default=0, help="Première seed (défaut : 0).")
     parser.add_argument("--profile", choices=tuple(PROFILES), default="standard")
     parser.add_argument("--speed", type=float, default=2.0, help="Vitesse supposée à 100 %% PWM, en cm/s.")
-    parser.add_argument("--initial-height", type=float, default=60.0, help="Hauteur au départ (cm).")
+    parser.add_argument("--initial-height", type=float, default=DEFAULT_INITIAL_HEIGHT_CM, help="Hauteur au départ (cm).")
     parser.add_argument("--marker-half-width", type=float, default=0.6, help="Demi-largeur des 3 rubans en cm.")
     parser.add_argument("--final-marker", choices=("bright", "dark", "none"), default="bright")
-    parser.add_argument("--settings", type=Path, default=ROOT / "settings.toml", help="Fichier de configuration.")
+    parser.add_argument("--settings", type=Path, default=None, help="Fichier de configuration.")
     parser.add_argument("--output", type=Path, default=None, help="Chemin CSV (défaut : results/...).")
     parser.add_argument("--show-failures", type=int, default=5, help="Nombre de seeds non conformes à afficher.")
     parser.add_argument("--verbose", action="store_true", help="Afficher les actions de chaque descente (éviter pour un grand lot).")
@@ -365,7 +372,9 @@ def main(argv=None):
         parser.error("--count doit être >= 1")
     if args.show_failures < 0:
         parser.error("--show-failures doit être >= 0")
-    cfg = load_settings(args.settings)
+    cfg = load_settings(args.settings or ROOT / "settings.toml")
+    if args.settings is None:
+        cfg.update(SIMULATION_MARKER_HEIGHTS)
     sim = build_sim_parameters(args)
     sim.validate(types.SimpleNamespace(**cfg))
     output = args.output or ROOT / "results" / "simulation_{}_{}_seed{}.csv".format(args.profile, args.count, args.seed)

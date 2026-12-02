@@ -1,13 +1,15 @@
 # R.A.L.F. — Intelligence embarquée à trois repères
 
-Ce document décrit le **patch à trois scotchs et trois commandes moteur**, basé sur le commit GitHub `09d18173` (`update small bugs`). Il remplace la description précédente, limitée à START et END. Le code de référence est `intelligence.py` du patch, appelé depuis `code.py`.
+Le programme embarqué `intelligence.py`, appelé depuis `code.py`, traite les repères dans l’ordre ouverture, fermeture et arrêt. Sur le câble, les trois repères, y compris celui d’arrêt, mesurent chacun **6 cm dans le sens de la descente**. Le capteur passe sur **3 cm de blanc, puis 3 cm de noir**.
 
 ## 1. Séquence de mission
 
+Les LED affichent du jaune au départ, du violet après l’ouverture réussie de la trappe et du blanc après sa fermeture. La fin de mission ramène les LED à l’état d’attente. Un arrêt de sécurité affiche le rouge.
+
 | Phase interne | Événement attendu | Trappe | Moteur |
 |---|---|---|---|
-| `BEFORE_RELEASE` | Recherche du 1er scotch **noir** | Fermée | `MOTOR_POWER_BEFORE_RELEASE` |
-| `DURING_RELEASE` | 1er détecté, recherche du 2e scotch **noir** | Ouverte | `MOTOR_POWER_DURING_RELEASE` |
+| `BEFORE_RELEASE` | Recherche du 1er repère | Fermée | `MOTOR_POWER_BEFORE_RELEASE` |
+| `DURING_RELEASE` | 1er détecté, recherche du 2e repère | Ouverte | `MOTOR_POWER_DURING_RELEASE` |
 | `AFTER_RELEASE` | 2e détecté, recherche du 3e repère | Fermée | `MOTOR_POWER_AFTER_RELEASE` |
 | Fin de mission | 3e repère ou hauteur d'arrêt atteinte | Fermée | `stop()` |
 
@@ -16,10 +18,10 @@ Le **deuxième repère ferme la trappe, mais ne stoppe pas le moteur**. L'arrêt
 ```mermaid
 flowchart TD
     A[Appui sur le bouton] --> B[Descente : puissance avant largage]
-    B --> C{Premier repère noir détecté ?}
+    B --> C{Premier repère confirmé ou hauteur de secours atteinte ?}
     C -- Non --> B
     C -- Oui --> D[Ouvrir la trappe et passer à la puissance de largage]
-    D --> E{Deuxième repère noir détecté ?}
+    D --> E{Deuxième repère confirmé ou hauteur de secours atteinte ?}
     E -- Non --> D
     E -- Oui --> F[Fermer la trappe et passer à la puissance après largage]
     F --> G{Troisième repère ou hauteur d'arrêt atteinte ?}
@@ -45,23 +47,11 @@ allowed_change = min(
 
 Le plafond évite une tolérance illimitée après plusieurs erreurs, sans garantir à lui seul une précision absolue. `MAX_MEDIAN_JUMP_CM` devra être confronté au déplacement réel entre lectures.
 
-**Luminosité :** le robot constitue une moyenne de référence du câble avant chaque repère ; la référence est figée à l'approche de la cible. Un déclenchement exige une variation dans la fenêtre `BRIGHTNESS_DETECTION_WINDOW`, confirmée sur `BRIGHTNESS_CONFIRM_SAMPLES` lectures. À chaque changement de phase, l'historique optique est remis à zéro, tandis que **l'historique ultrasonique est conservé** pour maintenir la cohérence.
+Pour chaque phase, le robot collecte des lectures lumineuses en amont et fige leur moyenne lorsque la zone de calibration se termine, si `MIN_BRIGHTNESS_SAMPLES` est atteint. La détection optique s’effectue dans la fenêtre `±BRIGHTNESS_DETECTION_WINDOW` autour de la cible. Aux deux premiers repères, elle exige une baisse relative d’au moins `BRIGHTNESS_DROP_DETECTION`. Au troisième, `CONTRAST_OR_DISTANCE` exige une variation relative d’au moins `STOP_BRIGHTNESS_CHANGE_PERCENT`, à la hausse ou à la baisse. Le code confirme un contraste sans vérifier la succession blanc puis noir. Chaque contraste doit durer `BRIGHTNESS_CONFIRM_SAMPLES` lectures traitées consécutives. Une lecture hors seuil, une sortie de fenêtre ou un rejet ultrasonique remet le compteur à zéro. Le filtre de distance conserve sa continuité entre les phases.
 
-### Premier et deuxième scotch noirs
+Les secours pour l’ouverture et la fermeture se déclenchent à la hauteur cible moins `SECURITY_LEEWAY`. Pour l’arrêt, le secours se déclenche dès que la médiane atteint `STOP_PROPAGATION_HEIGHT`. Le mode `DISTANCE_ONLY` désactive la détection optique du troisième repère.
 
-- Baisse lumineuse d'au moins `BRIGHTNESS_DROP_DETECTION` par rapport à la référence locale, dans la fenêtre de hauteur.
-- En secours : médiane inférieure ou égale à `hauteur_cible - SECURITY_LEEWAY`.
-- Avec les valeurs d'exemple, cibles 20 et 10 cm, secours à **19 cm** puis **9 cm**.
-
-### Troisième repère : couleur inconnue
-
-Le BOSCARD mentionne une **couleur spécifique** pour marquer la fin du parcours, sans nommer cette couleur.
-
-- `STOP_DETECTION_MODE = "CONTRAST_OR_DISTANCE"` : détection d'une variation de luminosité **en valeur absolue** (plus claire ou plus sombre), près de `STOP_PROPAGATION_HEIGHT`, ou arrêt par hauteur.
-- `STOP_DETECTION_MODE = "DISTANCE_ONLY"` : arrêt sur la seule hauteur de sécurité.
-- Contrairement aux deux premières cibles, la condition de distance finale est `median_height <= STOP_PROPAGATION_HEIGHT` : il n'y a **pas** de décalage supplémentaire `SECURITY_LEEWAY`.
-
-**Important :** le capteur analogique `wumons.Sensor` ne distingue pas les couleurs. Le réglage `STOP_BRIGHTNESS_CHANGE_PERCENT = 20` est expérimental ; un scotch insuffisamment contrasté ne sera pas reconnu optiquement. Une reconnaissance fiable de couleur exigerait un capteur adapté.
+La largeur des rubans se mesure le long du câble. La fenêtre optique s’exprime en hauteur ultrasonique. Le nombre de lectures disponibles sur un repère dépend de sa largeur, de la pente, de la vitesse et de la cadence des capteurs.
 
 ## 3. Trois commandes moteur indépendantes
 
@@ -75,26 +65,29 @@ Chaque valeur doit vérifier `0 < puissance <= 100`. La commande est transmise v
 
 ## 4. Contraintes et sécurités
 
+La trappe se ferme à 90° et s’ouvre à 135° par défaut. Le pilote de la trappe accepte uniquement les commandes de 90° à 180°, bornes incluses.
+
 - Hauteurs obligatoires : `0 < STOP < END < START <= 320` cm.
 - Aucune superposition des fenêtres lumineuses entre deux cibles adjacentes.
 - `DISTANCE_SAMPLES = 3` obligatoire pour le calcul `sorted(history)[1]`.
-- Vérification des capteurs, des puissances, de la trappe (0 à 180°) et des seuils avant le lancement.
+- Vérification des capteurs, des puissances, de l’ouverture de la trappe (de 90° à 180°, bornes incluses) et des seuils avant le lancement.
 - Intervalle de lecture demandé : `SENSOR_READ_INTERVAL_S = 0.05` s. La fréquence réelle dépend aussi de l'exécution et des accès I²C.
-- Durée maximale : `MAX_RUN_TIME_S = 120` s, puis arrêt de sécurité.
+- Durée maximale de 300 s avec le TOML livré et de 120 s si la clé est absente.
 - `run_intelligence()` retourne `True` en fin normale, `False` après arrêt de sécurité.
+- La commande de trappe attend 0,5 s avant le changement de puissance aux deux premiers repères. À l’arrivée, le moteur s’arrête avant la mélodie. En urgence, le moteur s’arrête avant la tentative de fermeture et la signalisation.
 - Un `finally` arrête le moteur et tente de fermer la trappe, y compris sur exception.
 - Après un arrêt d'urgence, `code.py` interdit une nouvelle mission sans remise à zéro.
 
-Les valeurs 20, 10 et **5 cm** ne représentent **pas** les altitudes réelles imposées par le concours ; 5 cm est un exemple provisoire en attendant la position du troisième repère.
+Le TOML livré fixe les cibles provisoires à 50, 40 et 30 cm. En l’absence des clés correspondantes, `settings.py` utilise 20, 10 et 5 cm.
 
-## 5. Tester le patch sans le robot
+## 5. Tester sans le robot
 
-Depuis la racine du dossier du patch, avec **Python 3.11 ou supérieur** :
+Depuis la racine du dépôt, avec **Python 3.11 ou supérieur** :
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-Résultat attendu : **10 tests, `OK`**. La suite vérifie les trois phases, les puissances distinctes, les détections du dernier repère, le timeout, les erreurs et la calibration du servo. Les tests simulent les capteurs et moteurs. Ils ne remplacent pas les essais matériels.
+La suite compte 20 tests et signale quatre échecs d’assertion et cinq erreurs. Les quatre assertions attendent une séquence blanc-noir au troisième repère, alors que le code accepte un contraste dans les deux sens. Deux erreurs surviennent parce que le double de mélodie omet `INIT_ERROR`, et une autre parce que le test servo attend un attribut `_driver` absent du pilote actuel. Les deux erreurs restantes concernent la collecte du simulateur.
 
-Pour l'installation et l'ensemble des paramètres, voir [README.md](../README.md). Les résultats des **anciennes campagnes à deux repères** sont conservés dans [simulations.md](simulations.md).
+Pour l'installation et l'ensemble des paramètres, voir [README.md](../README.md). Les résultats des campagnes à deux et trois repères sont conservés dans [simulations.md](simulations.md).

@@ -54,7 +54,7 @@ def load_module(readings, brightness_fn=None, *, mode="CONTRAST_OR_DISTANCE", ov
         DISTANCE_SAMPLES=3, MAX_HEIGHT_CHANGE_CM_PER_READING=2,
         MAX_MEDIAN_JUMP_CM=4, BRIGHTNESS_SAMPLES=20,
         BRIGHTNESS_CONFIRM_SAMPLES=2, MIN_BRIGHTNESS_SAMPLES=5,
-        BRIGHTNESS_DETECTION_WINDOW=1, TRAPDOOR_OPEN_ANGLE=45,
+        BRIGHTNESS_DETECTION_WINDOW=1, TRAPDOOR_OPEN_ANGLE=135, TRAPDOOR_CLOSED_ANGLE=90,
         SENSOR_READ_INTERVAL_S=0.05, MAX_RUN_TIME_S=100,
     )
     for key, val in (overrides or {}).items():
@@ -70,6 +70,7 @@ def load_module(readings, brightness_fn=None, *, mode="CONTRAST_OR_DISTANCE", ov
     fake_utils.Sensor = FakeSensor
     fake_utils.AvailableMusics = types.SimpleNamespace(BIRTHDAY=["note"])
     fake_utils.error_leds_state = lambda: logger.append(("error_leds", None))
+    fake_utils.set_mission_leds = lambda *rgb: logger.append(("phase_leds", rgb))
     fake_utils.forward = lambda speed: logger.append(("motor", speed))
     fake_utils.stop = lambda: logger.append(("stop", 0))
     fake_utils.play_music = lambda tune: logger.append(("music", tune))
@@ -88,24 +89,55 @@ class IntelligenceTests(unittest.TestCase):
         engine, log, height, _, _ = load_module(range(60, -1, -1))
         self.assertTrue(engine.run_intelligence())
         self.assertEqual([v for k, v in log if k == "motor"], [37, 61, 23])
-        self.assertEqual([v for k, v in log if k == "trap"], [45, 0, 0])
+        self.assertEqual([v for k, v in log if k == "trap"], [135, 90, 90])
+        self.assertEqual(
+            [entry for entry in log if entry[0] in ("phase_leds", "trap")],
+            [
+                ("phase_leds", (255, 255, 0)),
+                ("trap", 135),
+                ("phase_leds", (180, 0, 255)),
+                ("trap", 90),
+                ("phase_leds", (255, 255, 255)),
+                ("trap", 90),
+            ],
+        )
         self.assertGreaterEqual(len([1 for k, _ in log if k == "stop"]), 2)
         self.assertTrue(any(v <= 5 for v in height.heights if isinstance(v, int)))
         self.assertLess(height.heights[-1], 10)
 
-    def test_brightness_contrast_for_final_tape(self):
+    def test_white_then_black_triggers_each_action_before_distance_fallback(self):
         steps = [round(60 - i * 0.1, 1) for i in range(580)]
+
         def brightness(h):
-            if 19.5 <= h <= 20.5 or 9.5 <= h <= 10.5:
-                return 20
-            if 5.3 <= h <= 5.9:
-                return 90  # 3e repère plus clair que le câble
+            for target in (20, 10, 5):
+                if target + 0.4 <= h <= target + 0.8:
+                    return 90
+                if target <= h < target + 0.4:
+                    return 20
             return 60
-        engine, log, height, _, _ = load_module(steps, brightness_fn=brightness)
+
+        engine, _, height, _, _ = load_module(steps, brightness_fn=brightness)
+        transitions = []
+        for action in ("start", "end", "stop"):
+            setattr(engine, "_run_" + action + "_actions",
+                    lambda: transitions.append(height.heights[-1]))
         self.assertTrue(engine.run_intelligence())
-        self.assertEqual([v for k, v in log if k == "motor"], [37, 61, 23])
-        self.assertTrue(5 < height.heights[-1] < 7,
-                        "le scotch final lumineux doit être détecté avant le seuil de secours")
+        self.assertEqual(transitions, [20.2, 10.2, 5.2])
+
+    def test_isolated_or_reversed_contrast_reaches_distance_fallback(self):
+        steps = [round(60 - i * 0.1, 1) for i in range(580)]
+        for first, second in ((60, 20), (90, 60), (20, 90)):
+            with self.subTest(first=first, second=second):
+                def brightness(h):
+                    if 5.5 <= h <= 5.8:
+                        return first
+                    if 5.1 <= h < 5.5:
+                        return second
+                    return 60
+
+                engine, _, height, _, _ = load_module(steps, brightness_fn=brightness)
+                self.assertTrue(engine.run_intelligence())
+                self.assertLessEqual(height.heights[-1], 5)
 
     def test_no_contrast_mode_stops_at_height(self):
         steps = [round(60 - i * 0.1, 1) for i in range(600)]
@@ -118,15 +150,26 @@ class IntelligenceTests(unittest.TestCase):
         readings = [60, 59, 58] + [-1] * 10
         engine, log, _, _, _ = load_module(readings)
         self.assertFalse(engine.run_intelligence())
-        self.assertNotIn(("trap", 45), log)
+        self.assertNotIn(("trap", 135), log)
         self.assertIn(("error_leds", None), log)
-        self.assertEqual(log[-1], ("trap", 0))
+        self.assertEqual(log[-1], ("trap", 90))
 
     def test_invalid_power_refused_before_motor(self):
         for value in [-1, 0, 101, True, "50"]:
             with self.subTest(value=value):
                 with self.assertRaises(ValueError):
                     load_module([60] * 20, overrides={"MOTOR_POWER_AFTER_RELEASE": value})
+
+    def test_open_angle_boundaries_accepted(self):
+        for angle in (90, 180):
+            with self.subTest(angle=angle):
+                engine, _, _, _, _ = load_module([60], overrides={"TRAPDOOR_OPEN_ANGLE": angle})
+                self.assertEqual(engine.trapdoor_open_angle, angle)
+
+    def test_invalid_open_angles_refused_before_motor(self):
+        for angle in (0, 89, 181, float("nan"), True, "135"):
+            with self.subTest(angle=angle), self.assertRaises(ValueError):
+                load_module([60], overrides={"TRAPDOOR_OPEN_ANGLE": angle})
 
     def test_bad_height_order_refused(self):
         with self.assertRaises(ValueError):
@@ -139,7 +182,7 @@ class IntelligenceTests(unittest.TestCase):
     def test_timeout_stops_motor(self):
         engine, log, _, _, _ = load_module([60]*150, overrides={"MAX_RUN_TIME_S": 0.5})
         self.assertFalse(engine.run_intelligence())
-        self.assertEqual(log[-1], ("trap", 0))
+        self.assertEqual(log[-1], ("trap", 90))
         self.assertIn(("error_leds", None), log)
 
 

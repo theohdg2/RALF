@@ -15,6 +15,7 @@ from utils import (
     error_leds_state,
     forward,
     play_music,
+    set_mission_leds,
     set_trapdoor_position,
     settings,
     stop,
@@ -111,7 +112,7 @@ class Intelligence:
             return False
         if not isinstance(self.brightness_confirm_samples, int) or self.brightness_confirm_samples < 1:
             return False
-        if not self._number_in_range(self.trapdoor_open_angle, 0, 180):
+        if not self._number_in_range(self.trapdoor_open_angle, 90, 180):
             return False
         if not self._number_in_range(self.sensor_read_interval_s, 0, 1, False):
             return False
@@ -135,12 +136,14 @@ class Intelligence:
         if not set_trapdoor_position(self.trapdoor_open_angle):
             raise RuntimeError("Impossible d'ouvrir la trappe")
         forward(self.motor_power_during_release)
+        set_mission_leds(180, 0, 255)  # Violet
 
     def _run_end_actions(self):
         print("Deuxieme repere : fermeture de la trappe, descente maintenue.")
-        if not set_trapdoor_position(0):
+        if not set_trapdoor_position(90):  # position de sécurité pour le transport
             raise RuntimeError("Impossible de fermer la trappe")
         forward(self.motor_power_after_release)
+        set_mission_leds(255, 255, 255)  # Blanc
 
     @staticmethod
     def _run_stop_actions():
@@ -152,7 +155,11 @@ class Intelligence:
     def _run_emergency_actions(message):
         print("ARRET DE SECURITE :", message)
         stop()
+        set_trapdoor_position(90)  # position de sécurité pour le transport
         error_leds_state()
+        for i in range(3):
+            play_music(AvailableMusics.INIT_ERROR)
+            time.sleep(0.5)
 
     def run_intelligence(self):
         """Retourne True pour une mission terminée, False pour un arrêt de sécurité.
@@ -170,6 +177,7 @@ class Intelligence:
         start_time = time.monotonic()
 
         try:
+            set_mission_leds(255, 255, 0)  # Jaune
             forward(self.motor_power_before_release)
             while True:
                 if time.monotonic() - start_time >= self.max_run_time_s:
@@ -294,6 +302,6 @@ class Intelligence:
         finally:
             stop()
             try:
-                set_trapdoor_position(0)
+                set_trapdoor_position(90)  # position de sécurité pour le transport
             except Exception as exc:
                 print("Echec fermeture de securite de la trappe :", exc)

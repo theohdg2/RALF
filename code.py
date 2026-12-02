@@ -9,7 +9,6 @@ from utils import (
     error_leds_state,
     get_brightness,
     get_height,
-    in_action_leds_state,
     initialize_ultrasonic_sensor,
     initialized_leds_state,
     is_button_pressed,
@@ -23,7 +22,7 @@ from utils import (
 def initialize_robot() -> bool:
     try:
         stop()
-        if not set_trapdoor_position(0):
+        if not set_trapdoor_position(90):
             raise RuntimeError("Initialisation de la trappe impossible")
         if not initialize_ultrasonic_sensor():
             raise RuntimeError("Initialisation du capteur URM09 impossible")
@@ -42,7 +41,6 @@ def monitor_idle_state():
 
 def handle_start_action(decision_engine) -> bool:
     print("Demarrage de la mission...")
-    in_action_leds_state()
     try:
         return decision_engine.run_intelligence()
     finally:
@@ -65,7 +63,7 @@ def loop():
             success = False
             stop()
             try:
-                set_trapdoor_position(0)
+                set_trapdoor_position(90)
             except Exception:
                 pass
 
@@ -97,7 +95,7 @@ def main():
     except Exception as exc:
         stop()
         try:
-            set_trapdoor_position(0)
+            set_trapdoor_position(90)
         except Exception:
             pass
         print("Erreur fatale :", exc)

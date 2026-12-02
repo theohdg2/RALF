@@ -9,3 +9,4 @@ boot_out.txt
 logs.txt
 __pycache__/
 *.pyc
+AGENTS.md

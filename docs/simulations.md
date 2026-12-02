@@ -1,5 +1,74 @@
 # R.A.L.F. — Analyse des simulations à trois repères
 
+## Modèle de simulation et limites
+
+`simulation.py` charge la classe `Intelligence` et exécute les seeds en série. Sans `--settings`, il part de 255 cm et remplace les cibles du TOML par 185, 165 et 140 cm. Avec `--settings`, il conserve les cibles du fichier indiqué. Le modèle simule un ruban sombre à chacun des deux premiers repères et un troisième ruban clair par défaut (`bright`, `dark` ou `none`). La demi-largeur verticale par ruban est de 0,6 cm par défaut. Sur le parcours physique, chacun des trois repères, y compris celui d’arrêt, mesure 6 cm le long du câble. Le robot rencontre 3 cm de blanc, puis 3 cm de noir. Le modèle par défaut utilise un seul ruban par repère et ne représente donc pas cette succession.
+
+La collecte des événements attend une fermeture à 0°, alors que le programme embarqué commande 90°. Une ligne `OK` peut donc présenter un `end_cm` vide. Pour un parcours avec ruban final, le calcul du score sur ruban appelle `abs()` sur l’erreur vide et peut interrompre la campagne avant l’écriture du CSV et du JSON. Le double du buzzer omet aussi `INIT_ERROR`, ce qui peut interrompre une simulation en arrêt d’urgence. Le test de parité série/parallèle vise une interface absente du simulateur.
+
+La seed `0` du profil standard reproduit ce défaut. La descente retourne `OK`, laisse `end_cm` vide et le calcul du bilan lève `TypeError`.
+
+Les tableaux qui suivent décrivent les sorties archivées.
+
+## Campagne de référence — 500 000 descentes standard
+
+La campagne exécute la classe `Intelligence` avec les capteurs et actionneurs simulés. Les **500 000 graines**, de `0` à `499999`, apparaissent chacune une fois dans le CSV. Les effectifs et les critères de précision ont été recalculés à partir du CSV et concordent avec le bilan JSON.
+
+| Paramètre | Valeur |
+|---|---:|
+| Hauteur de départ | 255 cm |
+| Premier scotch noir — ouverture de la trappe | 185 cm |
+| Deuxième scotch noir — fermeture de la trappe | 165 cm |
+| Troisième scotch — arrêt du moteur | 140 cm |
+| Demi-largeur de chaque ruban | 0,6 cm |
+| Puissance PWM avant, pendant et après le largage | 100 % |
+| Vitesse de descente supposée | 2 cm/s |
+| Intervalle entre lectures | 0,05 s |
+| Dernier ruban simulé | `bright` |
+| Détection de l’arrêt | `CONTRAST_OR_DISTANCE` |
+
+| Indicateur sur les 500 000 descentes | Effectif | Pourcentage |
+|---|---:|---:|
+| Missions terminées (`OK`) | 499 973 | 99,9946 % |
+| Arrêts de sécurité | 27 | 0,0054 % |
+| Missions terminées avec les trois actions à ±1 cm | 499 892 | 99,9784 % |
+| Missions terminées avec les trois actions à ±2 cm | 499 973 | 99,9946 % |
+| Missions terminées avec les trois actions dans la largeur des rubans (±0,6 cm) | 477 989 | 95,5978 % |
+
+| Action | Cible | Plage observée parmi les missions terminées |
+|---|---:|---:|
+| Ouverture | 185 cm | 184,1 à 186,5 cm |
+| Fermeture | 165 cm | 164,3 à 166,4 cm |
+| Arrêt | 140 cm | 139,7 à 141,6 cm |
+
+Les **27 arrêts de sécurité** ont été reproduits avant l’ouverture de la trappe. Le filtre a rejeté des variations de distance incohérentes dans **25 cas** et des mesures ultrasoniques invalides consécutives dans **2 cas**. La présence dans la largeur du ruban décrit la position de l’action. Le déclenchement peut aussi provenir du seuil de distance. Ces résultats dépendent des hypothèses de vitesse et d’arrêt instantané du modèle.
+
+Sources de la campagne : [CSV des 500 000 descentes](../results/standard_500k_255_185_165_140.csv) et [bilan JSON avec les paramètres complets](../results/standard_500k_255_185_165_140.summary.json).
+
+Commande de référence pour une version compatible avec cette campagne. Avec le simulateur décrit ci-dessus, le calcul du bilan peut échouer même si les hauteurs correspondent.
+
+```powershell
+python simulation.py --count 500000 --seed 0 --profile standard --output results/replay_standard_500k_255_185_165_140.csv
+```
+
+## Autres bilans archivés
+
+Les effectifs ci-dessous proviennent des bilans JSON enregistrés avec chaque campagne.
+
+| Campagne | Missions terminées | Descentes |
+|---|---:|---:|
+| [Standard, fichier parallèle du 26 novembre](../results/standard_500k_20261126_parallel.summary.json) | 499 973 | 500 000 |
+| [Stress, fichier parallèle du 26 novembre](../results/stress_500k_20261126_parallel.summary.json) | 486 791 | 500 000 |
+| [Standard, blanc-noir](../results/standard_50k_blanc_noir_20261129.summary.json) | 49 996 | 50 000 |
+| [Stress, blanc-noir](../results/stress_50k_blanc_noir_20261129.summary.json) | 48 718 | 50 000 |
+| [Standard, blanc-noir](../results/standard_500k_blanc_noir_20261129.summary.json) | 499 973 | 500 000 |
+| [Stress, blanc-noir](../results/stress_500k_blanc_noir_20261129.summary.json) | 486 788 | 500 000 |
+| [Standard, contraste relatif de 20 %](../results/standard_500k_contraste_relatif_20pct_20261129.summary.json) | 499 973 | 500 000 |
+
+## Campagnes historiques — 50 000 descentes par profil
+
+Les résultats ci-dessous correspondent à un départ à 60 cm et à des repères à 20, 10 et 5 cm. Les deux parcours ont des hauteurs et des longueurs différentes.
+
 **Campagnes de 50 000 descentes standard et 50 000 descentes stress.**  
 **Sources :** `standard_50k.csv`, `stress_50k.csv` et leurs fichiers `.summary.json`, transmis le 11 novembre 2026.  
 **Algorithme testé :** la classe `Intelligence` de `intelligence.py` chargée avec des capteurs et actionneurs simulés par `simulation.py`.
@@ -7,7 +76,7 @@
 > **Résultat principal.** Sur 50 000 missions par profil :
 > - **Standard :** 49 996 missions terminées (99,992 %) ; 49 993 ont leurs trois actions à ±1 cm (99,986 % de toutes les simulations).
 > - **Stress :** 48 871 missions terminées (97,742 %) ; 46 950 ont leurs trois actions à ±1 cm (93,900 % de toutes les simulations).
-> - Le simulateur possède une **ambiguïté de journalisation** : lors de 58 urgences du profil stress, la fermeture de sécurité est inscrite comme un `end_cm`, alors que le deuxième repère **n'a pas été validé**. Les analyses de phase ci-dessous corrigent cette interprétation en rejouant les seeds et les événements moteur/trappe.
+> - Cette version historique du simulateur présente une **ambiguïté de journalisation** : lors de 58 urgences du profil stress, la fermeture de sécurité est inscrite comme un `end_cm`, alors que le deuxième repère **n'a pas été validé**. Les analyses de phase ci-dessous corrigent cette interprétation en rejouant les seeds et les événements moteur/trappe.
 
 ## 1. Méthode et contrôles d'intégrité
 
@@ -146,7 +215,7 @@ En standard, les 4 urgences (`576`, `9160`, `10315`, `39162`) arrivent avant la 
 
 ## 5. Défaut identifié dans le journal CSV : `end_cm` lors d'une urgence
 
-**Point de vigilance majeur.** Dans le `simulation.py` fourni, le code cherche la première commande `trap=0` après une ouverture pour définir `end_cm`. Or le bloc `finally` de `run_intelligence()` ferme lui aussi la trappe en cas d'urgence. Il en résulte :
+**Point de vigilance majeur.** Dans la version de `simulation.py` utilisée pour cette campagne, le code cherche la première commande `trap=0` après une ouverture pour définir `end_cm`. Or le bloc `finally` de `run_intelligence()` ferme lui aussi la trappe en cas d'urgence. Il en résulte :
 
 - **58 lignes stress** avec `status=EMERGENCY` comportent un `end_cm` de **fermeture de sécurité**, alors que la logique n'avait **pas encore validé le deuxième scotch**.
 - **162 autres lignes stress** en urgence ont effectivement passé le deuxième repère avant l'arrêt : leur premier `end_cm` représente bien la fermeture normale.
@@ -162,7 +231,7 @@ Les totaux des JSON restent corrects car les critères « trois actions précise
 1. **Le fonctionnement séquentiel est confirmé dans ce modèle.** Toutes les missions `OK` présentent l'ordre ouverture → fermeture → arrêt. Les changements de vitesse sont prévus par l'intelligence, mais les deux campagnes ont configuré **100/100/100 %**. Elles **ne testent donc pas** les performances de trois puissances différentes.
 2. **La robustesse diminue avec le bruit.** Les missions terminées passent de 99,992 % à 97,742 % et les missions à trois actions dans ±1 cm passent de 99,986 % à 93,900 %. Les deux profils diffèrent sur plusieurs paramètres simultanément : aucun défaut isolé ne peut être attribué quantitativement à un unique bruit.
 3. **L'immobilisation sur le troisième ruban est le principal point faible de précision.** Le taux « sur les trois rubans » descend à 75,740 % sous stress, surtout à cause des déclenchements d'arrêt hors de la largeur de ±0,6 cm.
-4. **Le contraste final reste hypothétique.** Le BOSCARD ne fixe pas la couleur du troisième repère. Le simulateur utilise arbitrairement un ruban **clair à 90 %** et un câble à 60 %. Le capteur de luminosité actuel mesure une variation, **pas une couleur identifiable**.
+4. **Le contraste simulé dépend des hypothèses du modèle.** Cette campagne représente le troisième repère par un ruban clair à 90 % sur un câble à 60 %. Sur le parcours physique, ce repère est blanc puis noir. Le capteur mesure la luminosité de chaque bande.
 5. **La physique réelle n'est pas validée.** La vitesse est supposée linéaire avec la commande PWM (2 cm/s à 100 %) et l'arrêt est instantané. Un câble incliné, l'inertie, le freinage, les délais de trappe ou une variation d'éclairage peuvent changer les résultats.
 6. **Les pourcentages sont des résultats de simulation, pas une garantie de terrain.** Même 50 000 seeds ne prouvent pas l'absence de situations non couvertes par le modèle.
 
@@ -177,12 +246,12 @@ Les totaux des JSON restent corrects car les critères « trois actions précise
 
 ## 7. Commandes pour reproduire et poursuivre les essais
 
-Depuis la racine du projet, avec Python 3.11+ et le `simulation.py`, le `intelligence.py` et le `settings.toml` du patch à trois repères :
+Les commandes historiques ci-dessous supposent la version utilisée lors des campagnes à 50 000 descentes, avec un départ à 60 cm et des cibles à 20, 10 et 5 cm. Pour configurer ces hauteurs sur une version compatible, fournir `--initial-height 60` et un `--settings` qui reprend les réglages complets du JSON historique. Choisir un nouveau chemin de sortie pour conserver les résultats existants.
 
 ```powershell
 python -m unittest discover -s tests -v
-python simulation.py --count 50000 --seed 0 --profile standard --output results/standard_50k.csv
-python simulation.py --count 50000 --seed 0 --profile stress --output results/stress_50k.csv
+python simulation.py --count 50000 --seed 0 --profile standard --output results/replay_standard_50k.csv
+python simulation.py --count 50000 --seed 0 --profile stress --output results/replay_stress_50k.csv
 ```
 
 Pour examiner les cas importants (ne pas écraser les CSV de 50 000 lignes) :
