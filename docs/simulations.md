@@ -4,11 +4,25 @@
 
 `simulation.py` charge la classe `Intelligence` et exécute les seeds en série. Sans `--settings`, il part de 255 cm et remplace les cibles du TOML par 185, 165 et 140 cm. Avec `--settings`, il conserve les cibles du fichier indiqué. Le modèle simule un ruban sombre à chacun des deux premiers repères et un troisième ruban clair par défaut (`bright`, `dark` ou `none`). La demi-largeur verticale par ruban est de 0,6 cm par défaut. Sur le parcours physique, chacun des trois repères, y compris celui d’arrêt, mesure 6 cm le long du câble. Le robot rencontre 3 cm de blanc, puis 3 cm de noir. Le modèle par défaut utilise un seul ruban par repère et ne représente donc pas cette succession.
 
-La collecte des événements attend une fermeture à 0°, alors que le programme embarqué commande 90°. Une ligne `OK` peut donc présenter un `end_cm` vide. Pour un parcours avec ruban final, le calcul du score sur ruban appelle `abs()` sur l’erreur vide et peut interrompre la campagne avant l’écriture du CSV et du JSON. Le double du buzzer omet aussi `INIT_ERROR`, ce qui peut interrompre une simulation en arrêt d’urgence. Le test de parité série/parallèle vise une interface absente du simulateur.
+La collecte des événements attend une fermeture à 0°, alors que le programme embarqué commande 90°. Une ligne `OK` peut donc présenter un `end_cm` vide. Pour un parcours avec ruban final, le calcul du score sur ruban appelle `abs()` sur l’erreur vide et peut interrompre la campagne avant l’écriture du CSV et du JSON. Le double du buzzer fournit `INIT_ERROR`. La comparaison série/parallèle reste bloquée par la collecte des hauteurs d’action.
 
 La seed `0` du profil standard reproduit ce défaut. La descente retourne `OK`, laisse `end_cm` vide et le calcul du bilan lève `TypeError`.
 
-Les tableaux qui suivent décrivent les sorties archivées.
+Les tableaux qui suivent décrivent les sorties archivées. Le changement de cadence et la fenêtre optique d’arrêt de ±2 cm de la version embarquée actuelle restent à évaluer dans une future campagne.
+
+## Campagnes archivées avec des paires blanc-noir
+
+Ces campagnes utilisent la version historique qui simulait un blanc puis un noir pour chacun des trois repères. Le départ est à 255 cm, les cibles à 185, 165 et 140 cm, et la demi-largeur verticale de chaque bande à 0,3 cm. Les signaux nominaux câble / blanc / noir valent 60 / 90 / 20 et passent à 60 / 72 / 48 pour l’essai de contraste réduit.
+
+| Campagne | Essais | Arrêts d’urgence | Trois actions à ±1 cm | Trois actions sur les bandes noires |
+|---|---:|---:|---:|---:|
+| Standard | 50 000 | 4 | 49 964 | 20 150 |
+| Stress | 50 000 | 1 282 | 42 302 | 6 050 |
+| Standard | 500 000 | 27 | 499 638 | 200 470 |
+| Stress | 500 000 | 13 212 | 422 892 | 60 940 |
+| Standard, contraste relatif ±20 % | 500 000 | 27 | 494 883 | 447 |
+
+Les positions peuvent résulter du secours ultrasonique. Les résumés JSON indiquent les paramètres de chaque campagne. [Résumés archivés](../results/)
 
 ## Campagne de référence — 500 000 descentes standard
 

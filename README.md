@@ -18,6 +18,14 @@ Au deuxième repère, le robot ferme la trappe et poursuit sa descente jusqu’a
 
 Aux deux premiers repères, le programme cherche une baisse de luminosité. Au troisième, `CONTRAST_OR_DISTANCE` accepte une hausse ou une baisse près de la cible. `DISTANCE_ONLY` utilise uniquement la hauteur pour l’arrêt. Le capteur mesure la luminosité et le programme traite ces variations sans exiger la succession des deux bandes. Le fonctionnement optique doit être validé sur le scotch réel.
 
+### Mode développement
+
+Au repos, maintiens le bouton de démarrage environ 2 s pour basculer entre développement et production. La bascule se produit dès que le délai est atteint. Relâche ensuite le bouton avant un nouvel appui. La durée se règle avec `DEVELOPMENT_MODE_HOLD_S`. La LED d’attente est cyan en développement et bleue en production. Le buzzer joue `BT_CONNECTED` en entrant en développement et `BT_DISCONNECTED` en revenant en production. Un appui court lance la mission au relâchement.
+
+En développement, le port série affiche la luminosité et la hauteur pendant la mission jusqu’à huit fois par seconde, à partir des lectures déjà utilisées par le robot. Chaque ligne donne le repère en cours, la hauteur brute et sa médiane sur trois lectures, le seuil de secours, leur écart, la fenêtre optique, la luminosité de référence et la marge par rapport au seuil optique. Une marge optique positive indique que le contraste est suffisant. La fenêtre et le nombre de confirmations restent nécessaires. Les couleurs de phase et le rouge d’erreur restent prioritaires. À la fin d’une mission réussie, le mode sélectionné reste actif.
+
+Lors de chaque transition de mission, le port série indique si le seuil ultrasonique, la luminosité ou les deux ont déclenché l’action.
+
 ## Installation
 
 1. Installer une version de CircuitPython compatible avec le Pico H et la carte WuKong 2040.
@@ -25,7 +33,7 @@ Aux deux premiers repères, le programme cherche une baisse de luminosité. Au t
 3. Copier les bibliothèques de `lib/`, notamment `wumons`, `wumons_i2c`, `adafruit_motor`, ainsi que les dépendances Adafruit nécessaires (`adafruit_bus_device`, `adafruit_pixelbuf`, etc.).
 4. Modifier les hauteurs, les trois puissances moteur et les paramètres optiques dans `settings.toml`, puis démarrer avec le bouton connecté sur GP28.
 
-Sous Windows, `migration.bat` copie les fichiers vers `D:\`. Vérifier que cette lettre correspond au volume `CIRCUITPY` avant de lancer le script.
+Sous Windows, `migration.bat` copie les fichiers vers `D:\`. Le script vérifie que le lecteur est accessible. Les bibliothèques de `lib/` sont à copier lors de l’installation initiale.
 
 ### Brochage
 
@@ -59,8 +67,8 @@ Les valeurs autorisées sont **strictement supérieures à 0 et inférieures ou 
 
 | Réglage | Valeur livrée | Rôle |
 |---|---:|---|
-| `START_PROPAGATION_HEIGHT` | 50 cm | Premier scotch, ouverture |
-| `END_PROPAGATION_HEIGHT` | 40 cm | Deuxième scotch, fermeture |
+| `START_PROPAGATION_HEIGHT` | 80 cm | Premier scotch, ouverture |
+| `END_PROPAGATION_HEIGHT` | 50 cm | Deuxième scotch, fermeture |
 | `STOP_PROPAGATION_HEIGHT` | 30 cm | Troisième repère et hauteur d'arrêt |
 | `SECURITY_LEEWAY` | 1 cm | Secours ultrasonique sous les deux premiers repères |
 | `BRIGHTNESS_DROP_DETECTION` | 30 % | Baisse lumineuse requise aux deux premiers repères |
@@ -68,19 +76,20 @@ Les valeurs autorisées sont **strictement supérieures à 0 et inférieures ou 
 | `STOP_BRIGHTNESS_CHANGE_PERCENT` | 20 % | Variation lumineuse relative du troisième repère |
 | `DISTANCE_SAMPLES` | 3 | Médiane ultrasonique, taille imposée par l'algorithme |
 | `MAX_INVALID_READINGS` | 8 | Nombre de rejets successifs avant arrêt |
-| `MAX_HEIGHT_CHANGE_CM_PER_READING` | 2 cm | Seuil initial de cohérence |
-| `MAX_MEDIAN_JUMP_CM` | 4 cm | Plafond absolu des sauts de médiane |
+| `MAX_HEIGHT_CHANGE_CM_PER_READING` | 10 cm | Seuil initial de cohérence |
+| `MAX_MEDIAN_JUMP_CM` | 20 cm | Plafond absolu des sauts de médiane |
 | `BRIGHTNESS_SAMPLES` | 20 | Historique de calibration optique |
 | `MIN_BRIGHTNESS_SAMPLES` | 5 | Minimum pour figer la référence |
 | `BRIGHTNESS_CONFIRM_SAMPLES` | 2 | Lectures consécutives pour confirmer un contraste |
-| `BRIGHTNESS_DETECTION_WINDOW` | 1 cm | Demi-largeur de la zone de détection optique |
+| `BRIGHTNESS_DETECTION_WINDOW` | 1 cm | Demi-largeur optique des deux premiers repères |
+| `STOP_BRIGHTNESS_DETECTION_WINDOW` | 2 cm | Demi-largeur optique du dernier repère |
 | `TRAPDOOR_OPEN_ANGLE` | 135° | Angle d'ouverture de la trappe |
-| `SENSOR_READ_INTERVAL_S` | 0,05 s | Pause demandée entre lectures |
+| `SENSOR_READ_INTERVAL_S` | 0,005 s | Pause demandée. Plafond théorique de 200 lectures/s avant le temps de lecture et de traitement |
 | `MAX_RUN_TIME_S` | 300 s | Limite temporelle globale de mission |
 
 **Ordre obligatoire :** `0 < STOP_PROPAGATION_HEIGHT < END_PROPAGATION_HEIGHT < START_PROPAGATION_HEIGHT <= 320`. Les trois zones de détection lumineuse ne doivent pas se chevaucher. Les hauteurs livrées sont provisoires. Si les clés sont absentes, `settings.py` utilise 20, 10 et 5 cm, ainsi qu’une limite de 120 s.
 
-`settings.py` lit les valeurs de `settings.toml` avec `supervisor.get_setting()`. La logique de validation est dans `Intelligence.test_values()`.
+`settings.py` lit les valeurs de `settings.toml` avec `supervisor.get_setting()`. La logique de validation est dans `Intelligence._configuration_error()`.
 
 ## Tests sur ordinateur (Python)
 
@@ -98,7 +107,7 @@ Sous Windows, si `python` ne fonctionne pas :
 py -m unittest discover -s tests -v
 ```
 
-La suite compte 20 tests et signale quatre échecs d’assertion et cinq erreurs. Voir [le diagnostic des tests](docs/intelligence.md#5-tester-sans-le-robot).
+La suite compte 28 tests et signale quatre échecs d’assertion et trois erreurs. Voir [le diagnostic des tests](docs/intelligence.md#5-tester-sans-le-robot).
 
 ## Simulations à trois repères
 
@@ -132,6 +141,10 @@ concernent **l'ancien simulateur à deux repères** et ne sont pas comparables d
 
 
 ## Sécurité et limites
+
+Si la validation de la mission échoue, le port série indique le premier réglage invalide, sa valeur et la règle attendue. Pour une incohérence entre réglages, le message indique les paramètres concernés et leurs valeurs.
+
+Après un arrêt en erreur (LED rouge), relâcher le bouton de démarrage, puis le maintenir environ 2 s (réglage `ERROR_RESET_HOLD_S`). La réinitialisation commence dès que le seuil est atteint. Relâcher le bouton avant de lancer une mission par un nouvel appui. Le port série affiche les trois derniers couples hauteur/luminosité disponibles. En cas de saut incohérent, il affiche aussi la variation relative à la dernière médiane valide, les deux médianes et le seuil en cm.
 
 Pendant la mission, les LED d’état sont jaunes avant le largage, violettes pendant le largage et blanches après la fermeture de la trappe.
 

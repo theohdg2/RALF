@@ -1,6 +1,6 @@
 # Positions en cm, à remplacer par les altitudes réelles du parcours.
-START_PROPAGATION_HEIGHT = 50  # Premier scotch noir : ouverture de la trappe
-END_PROPAGATION_HEIGHT = 40    # Deuxieme scotch noir : fermeture de la trappe
+START_PROPAGATION_HEIGHT = 80  # Premier scotch noir : ouverture de la trappe
+END_PROPAGATION_HEIGHT = 50    # Deuxieme scotch noir : fermeture de la trappe
 STOP_PROPAGATION_HEIGHT = 30   # EXEMPLE PROVISOIRE : troisieme repere / arret
 
 # Port moteur de la WuKong 2040.
@@ -16,10 +16,12 @@ MOTOR_POWER_AFTER_RELEASE = 100  # Entre le 2e et le 3e : trappe fermee
 SECURITY_LEEWAY = 1
 MAX_INVALID_READINGS = 8
 DISTANCE_SAMPLES = 3
-MAX_HEIGHT_CHANGE_CM_PER_READING = 2
-MAX_MEDIAN_JUMP_CM = 4  # Plafond absolu du saut de médiane après des rejets
-SENSOR_READ_INTERVAL_S = 0.05
+MAX_HEIGHT_CHANGE_CM_PER_READING = 10
+MAX_MEDIAN_JUMP_CM = 20  # Plafond absolu du saut de médiane après des rejets
+SENSOR_READ_INTERVAL_S = 0.005
 MAX_RUN_TIME_S = 300
+ERROR_RESET_HOLD_S = 2
+DEVELOPMENT_MODE_HOLD_S = 2
 
 # Détection optique des deux scotchs noirs.
 BRIGHTNESS_DROP_DETECTION = 30
@@ -27,6 +29,7 @@ BRIGHTNESS_SAMPLES = 20
 BRIGHTNESS_CONFIRM_SAMPLES = 2
 MIN_BRIGHTNESS_SAMPLES = 5
 BRIGHTNESS_DETECTION_WINDOW = 1
+STOP_BRIGHTNESS_DETECTION_WINDOW = 2
 
 # Troisième scotch : couleur encore inconnue dans le BOSCARD.
 # CONTRAST_OR_DISTANCE : variation lumineuse près de la cible OU arrêt à la hauteur.

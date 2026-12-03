@@ -187,7 +187,7 @@ class Simulator:
         fake_utils.settings = self.settings
         fake_utils.DFRobot_URM09 = FakeDistance
         fake_utils.Sensor = FakeBrightness
-        fake_utils.AvailableMusics = types.SimpleNamespace(BIRTHDAY=["note"])
+        fake_utils.AvailableMusics = types.SimpleNamespace(BIRTHDAY=["note"], INIT_ERROR=["error"])
         fake_utils.forward = lambda power: self.current.forward(power)
         fake_utils.stop = lambda: self.current.stop()
         fake_utils.set_trapdoor_position = lambda angle: self.current.set_trap(angle)

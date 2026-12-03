@@ -51,12 +51,15 @@ class Intelligence:
         self.brightness_confirm_samples = settings.BRIGHTNESS_CONFIRM_SAMPLES
         self.min_brightness_samples = settings.MIN_BRIGHTNESS_SAMPLES
         self.brightness_detection_window = settings.BRIGHTNESS_DETECTION_WINDOW
+        self.stop_brightness_detection_window = getattr(
+            settings, "STOP_BRIGHTNESS_DETECTION_WINDOW", self.brightness_detection_window)
         self.trapdoor_open_angle = settings.TRAPDOOR_OPEN_ANGLE
         self.sensor_read_interval_s = settings.SENSOR_READ_INTERVAL_S
         self.max_run_time_s = settings.MAX_RUN_TIME_S
 
-        if not self.test_values():
-            raise ValueError("Configuration de l'intelligence invalide")
+        error = self._configuration_error()
+        if error is not None:
+            raise ValueError("Configuration invalide - " + error)
 
     @staticmethod
     def _number_in_range(value, minimum, maximum, min_inclusive=True):
@@ -66,59 +69,77 @@ class Intelligence:
             return minimum <= value <= maximum
         return minimum < value <= maximum
 
-    def test_values(self):
-        # Ordre obligatoire des trois zones sur la descente.
-        if not (0 < self.stop_propagation_height < self.end_propagation_height
-                < self.start_propagation_height <= 320):
-            return False
+    def _configuration_error(self):
+        for key in ("STOP_PROPAGATION_HEIGHT", "END_PROPAGATION_HEIGHT",
+                    "START_PROPAGATION_HEIGHT"):
+            value = getattr(self, key.lower())
+            if not self._number_in_range(value, 0, 320, False):
+                return "{} = {!r}, hauteur attendue dans ]0, 320] cm".format(key, value)
+
+        if not (self.stop_propagation_height < self.end_propagation_height
+                < self.start_propagation_height):
+            return ("ordre attendu STOP_PROPAGATION_HEIGHT ({}) < END_PROPAGATION_HEIGHT ({}) "
+                    "< START_PROPAGATION_HEIGHT ({})").format(
+                        self.stop_propagation_height, self.end_propagation_height,
+                        self.start_propagation_height)
         if not isinstance(self.distance_sensor, DFRobot_URM09):
-            return False
+            return "capteur de hauteur = {!r}, DFRobot_URM09 attendu".format(self.distance_sensor)
         if not isinstance(self.brightness_sensor, Sensor):
-            return False
+            return "capteur de luminosite = {!r}, Sensor attendu".format(self.brightness_sensor)
 
-        # Puissance PWM : valeurs strictement positives pendant le déplacement.
-        for power in (self.motor_power_before_release,
-                      self.motor_power_during_release,
-                      self.motor_power_after_release):
-            if not self._number_in_range(power, 0, 100, min_inclusive=False):
-                return False
+        for key, minimum, maximum, inclusive in (
+            ("MOTOR_POWER_BEFORE_RELEASE", 0, 100, False),
+            ("MOTOR_POWER_DURING_RELEASE", 0, 100, False),
+            ("MOTOR_POWER_AFTER_RELEASE", 0, 100, False),
+            ("SECURITY_LEEWAY", 0, 10, False),
+            ("BRIGHTNESS_DETECTION_WINDOW", 0, 10, False),
+            ("STOP_BRIGHTNESS_DETECTION_WINDOW", 0, 10, False),
+            ("BRIGHTNESS_DROP_DETECTION", 0, 100, False),
+            ("STOP_BRIGHTNESS_CHANGE_PERCENT", 0, 100, False),
+            ("MAX_HEIGHT_CHANGE_CM_PER_READING", 0, 320, False),
+            ("TRAPDOOR_OPEN_ANGLE", 90, 180, True),
+            ("SENSOR_READ_INTERVAL_S", 0, 1, False),
+            ("MAX_RUN_TIME_S", 0, 3600, False),
+        ):
+            value = getattr(self, key.lower())
+            if not self._number_in_range(value, minimum, maximum, inclusive):
+                return "{} = {!r}, nombre attendu dans {}{}, {}]".format(
+                    key, value, "[" if inclusive else "]", minimum, maximum)
 
-        if not self._number_in_range(self.security_leeway, 0, 10, False):
-            return False
-        if not self._number_in_range(self.brightness_detection_window, 0, 10, False):
-            return False
-        if not self._number_in_range(self.brightness_drop_detection, 0, 100, False):
-            return False
-        if not self._number_in_range(self.stop_brightness_change_percent, 0, 100, False):
-            return False
         if self.stop_detection_mode not in ("DISTANCE_ONLY", "CONTRAST_OR_DISTANCE"):
-            return False
-        if self.start_propagation_height - self.end_propagation_height <= 2 * self.brightness_detection_window:
-            return False
-        if self.end_propagation_height - self.stop_propagation_height <= 2 * self.brightness_detection_window:
-            return False
-        if not isinstance(self.max_invalid_readings, int) or self.max_invalid_readings < 1:
-            return False
+            return ("STOP_DETECTION_MODE = {!r}, choix attendus DISTANCE_ONLY ou "
+                    "CONTRAST_OR_DISTANCE").format(self.stop_detection_mode)
+
+        for upper, lower, lower_window_key in (
+            ("START_PROPAGATION_HEIGHT", "END_PROPAGATION_HEIGHT", "BRIGHTNESS_DETECTION_WINDOW"),
+            ("END_PROPAGATION_HEIGHT", "STOP_PROPAGATION_HEIGHT", "STOP_BRIGHTNESS_DETECTION_WINDOW"),
+        ):
+            upper_value = getattr(self, upper.lower())
+            lower_value = getattr(self, lower.lower())
+            lower_window = getattr(self, lower_window_key.lower())
+            if upper_value - lower_value <= self.brightness_detection_window + lower_window:
+                return ("{} ({}) - {} ({}) doit depasser BRIGHTNESS_DETECTION_WINDOW ({}) "
+                        "+ {} ({}) pour separer les fenetres").format(
+                            upper, upper_value, lower, lower_value,
+                            self.brightness_detection_window, lower_window_key, lower_window)
+
+        for key, minimum in (("MAX_INVALID_READINGS", 1), ("BRIGHTNESS_SAMPLES", 2),
+                             ("MIN_BRIGHTNESS_SAMPLES", 1), ("BRIGHTNESS_CONFIRM_SAMPLES", 1)):
+            value = getattr(self, key.lower())
+            if type(value) is not int or value < minimum:
+                return "{} = {!r}, entier >= {} attendu".format(key, value, minimum)
+
         if self.distance_samples != 3:
-            return False  # la médiane est calculée par sorted(history)[1]
-        if not self._number_in_range(self.max_height_change_cm_per_reading, 0, 320, False):
-            return False
+            return "DISTANCE_SAMPLES = {!r}, 3 attendu pour la mediane".format(self.distance_samples)
         if not self._number_in_range(self.max_median_jump_cm,
                                      self.max_height_change_cm_per_reading, 320):
-            return False
-        if not isinstance(self.brightness_samples, int) or self.brightness_samples < 2:
-            return False
-        if not isinstance(self.min_brightness_samples, int) or not (1 <= self.min_brightness_samples <= self.brightness_samples):
-            return False
-        if not isinstance(self.brightness_confirm_samples, int) or self.brightness_confirm_samples < 1:
-            return False
-        if not self._number_in_range(self.trapdoor_open_angle, 90, 180):
-            return False
-        if not self._number_in_range(self.sensor_read_interval_s, 0, 1, False):
-            return False
-        if not self._number_in_range(self.max_run_time_s, 0, 3600, False):
-            return False
-        return True
+            return ("MAX_MEDIAN_JUMP_CM = {!r}, nombre attendu entre "
+                    "MAX_HEIGHT_CHANGE_CM_PER_READING ({}) et 320 cm").format(
+                        self.max_median_jump_cm, self.max_height_change_cm_per_reading)
+        if self.min_brightness_samples > self.brightness_samples:
+            return ("MIN_BRIGHTNESS_SAMPLES ({}) doit etre <= BRIGHTNESS_SAMPLES ({})").format(
+                self.min_brightness_samples, self.brightness_samples)
+        return None
 
     @staticmethod
     def _valid_height(height):
@@ -152,16 +173,26 @@ class Intelligence:
         play_music(AvailableMusics.BIRTHDAY)
 
     @staticmethod
-    def _run_emergency_actions(message):
-        print("ARRET DE SECURITE :", message)
+    def _run_emergency_actions(message, samples, jump=None):
         stop()
+        print("ARRET DE SECURITE :", message)
+        if jump is not None:
+            previous, current, limit = jump
+            difference = current - previous
+            if previous:
+                print("Variation de hauteur : {:+.2f} %".format(100 * difference / previous))
+            else:
+                print("Variation de hauteur : indeterminee (reference a 0 cm)")
+            print("Medianes : {} -> {} cm ; ecart : {:+g} cm ; limite : {} cm".format(
+                previous, current, difference, limit))
+        print("Dernieres lectures (hauteur en cm, luminosite en %) :", samples)
         set_trapdoor_position(90)  # position de sécurité pour le transport
         error_leds_state()
         for i in range(3):
             play_music(AvailableMusics.INIT_ERROR)
             time.sleep(0.5)
 
-    def run_intelligence(self):
+    def run_intelligence(self, sample_reporter=None):
         """Retourne True pour une mission terminée, False pour un arrêt de sécurité.
 
         Le moteur et la trappe sont remis à leur état sûr par le bloc finally,
@@ -169,31 +200,36 @@ class Intelligence:
         """
         phase = self.BEFORE_RELEASE
         distance_history = []
+        recent_samples = []
         brightness_history = []
         brightness_reference = None
         last_median_height = None
         consecutive_invalid = 0
         brightness_confirmations = 0
         start_time = time.monotonic()
+        next_report_at = start_time
 
         try:
             set_mission_leds(255, 255, 0)  # Jaune
             forward(self.motor_power_before_release)
             while True:
                 if time.monotonic() - start_time >= self.max_run_time_s:
-                    self._run_emergency_actions("duree maximale depassee")
+                    self._run_emergency_actions("duree maximale depassee", recent_samples)
                     return False
 
                 time.sleep(self.sensor_read_interval_s)
                 current_height = self.distance_sensor.get_distance()
                 current_brightness = self._read_brightness()
+                recent_samples.append((current_height, round(current_brightness, 2)))
+                if len(recent_samples) > 3:
+                    recent_samples.pop(0)
 
                 if not self._valid_height(current_height):
                     consecutive_invalid += 1
                     distance_history.clear()
                     brightness_confirmations = 0
                     if consecutive_invalid >= self.max_invalid_readings:
-                        self._run_emergency_actions("mesures ultrasoniques invalides")
+                        self._run_emergency_actions("mesures ultrasoniques invalides", recent_samples)
                         return False
                     continue
 
@@ -216,13 +252,17 @@ class Intelligence:
                         distance_history.clear()
                         brightness_confirmations = 0
                         if consecutive_invalid >= self.max_invalid_readings:
-                            self._run_emergency_actions("variation de distance incoherente")
+                            self._run_emergency_actions(
+                                "variation de distance incoherente", recent_samples,
+                                (last_median_height, median_height, allowed_change),
+                            )
                             return False
                         continue
 
                 last_median_height = median_height
                 consecutive_invalid = 0
 
+                window = self.brightness_detection_window
                 if phase == self.BEFORE_RELEASE:
                     target = self.start_propagation_height
                     can_calibrate = median_height > target + self.security_leeway
@@ -232,8 +272,9 @@ class Intelligence:
                                      > median_height > target + self.security_leeway)
                 else:
                     target = self.stop_propagation_height
+                    window = self.stop_brightness_detection_window
                     can_calibrate = (self.end_propagation_height - self.security_leeway
-                                     > median_height > target + self.security_leeway)
+                                     > median_height > target + max(self.security_leeway, window))
 
                 # Référence adaptée à chaque phase, sans hypothèse sur la lumière ambiante.
                 if brightness_reference is None and self._valid_brightness(current_brightness):
@@ -244,39 +285,54 @@ class Intelligence:
                     elif len(brightness_history) >= self.min_brightness_samples:
                         brightness_reference = sum(brightness_history) / len(brightness_history)
 
-                in_zone = target - self.brightness_detection_window <= median_height <= target + self.brightness_detection_window
-                brightness_triggered = False
+                window_low = target - window
+                window_high = target + window
+                in_zone = window_low <= median_height <= window_high
+                final_phase = phase == self.AFTER_RELEASE
+                optical_enabled = not final_phase or self.stop_detection_mode == "CONTRAST_OR_DISTANCE"
+                distance_threshold = target if final_phase else target - self.security_leeway
+                distance_triggered = median_height <= distance_threshold
 
-                if phase == self.AFTER_RELEASE:
-                    # La couleur du troisième scotch est inconnue : seule une variation
-                    # de reflectance est observable avec le capteur actuel.
-                    if self.stop_detection_mode == "CONTRAST_OR_DISTANCE":
-                        contrast = (
-                            brightness_reference is not None
-                            and brightness_reference > 0
-                            and self._valid_brightness(current_brightness)
-                            and in_zone
-                            and abs(current_brightness - brightness_reference)
-                            >= brightness_reference * self.stop_brightness_change_percent / 100
-                        )
-                        brightness_confirmations = brightness_confirmations + 1 if contrast else 0
-                        brightness_triggered = brightness_confirmations >= self.brightness_confirm_samples
-                    # Pour l'arrêt, la hauteur de secours correspond à la cible :
-                    # ne pas poursuivre volontairement vers le sol pour attendre le scotch.
-                    distance_triggered = median_height <= target
+                optical_threshold = None
+                optical_value = current_brightness
+                optical_margin = None
+                if (optical_enabled and brightness_reference is not None
+                        and self._valid_brightness(current_brightness)):
+                    if final_phase and brightness_reference > 0:
+                        optical_value = abs(current_brightness - brightness_reference)
+                        optical_threshold = brightness_reference * self.stop_brightness_change_percent / 100
+                        optical_margin = optical_value - optical_threshold
+                    elif not final_phase:
+                        optical_threshold = brightness_reference * (1 - self.brightness_drop_detection / 100)
+                        optical_margin = optical_threshold - optical_value
+
+                if in_zone and optical_margin is not None and optical_margin >= 0:
+                    brightness_confirmations += 1
                 else:
-                    dark = (
-                        brightness_reference is not None
-                        and self._valid_brightness(current_brightness)
-                        and in_zone
-                        and current_brightness <= brightness_reference * (1 - self.brightness_drop_detection / 100)
-                    )
-                    brightness_confirmations = brightness_confirmations + 1 if dark else 0
-                    brightness_triggered = brightness_confirmations >= self.brightness_confirm_samples
-                    distance_triggered = median_height <= target - self.security_leeway
+                    brightness_confirmations = 0
+                brightness_triggered = brightness_confirmations >= self.brightness_confirm_samples
+
+                if sample_reporter is not None:
+                    now = time.monotonic()
+                    if now >= next_report_at:
+                        sample_reporter(
+                            phase + 1, current_height, median_height, distance_threshold,
+                            window_low, window_high, in_zone, current_brightness,
+                            brightness_reference, optical_enabled, optical_value, optical_threshold,
+                            optical_margin, brightness_confirmations, self.brightness_confirm_samples,
+                        )
+                        next_report_at = now + 0.125
 
                 if not (distance_triggered or brightness_triggered):
                     continue
+
+                if distance_triggered and brightness_triggered:
+                    source = "ultrasons et luminosite"
+                elif distance_triggered:
+                    source = "ultrasons uniquement"
+                else:
+                    source = "luminosite uniquement"
+                print("Declenchement du repere {} : {}".format(phase + 1, source))
 
                 if phase == self.BEFORE_RELEASE:
                     self._run_start_actions()
@@ -297,7 +353,7 @@ class Intelligence:
                 # Conserver distance_history et last_median_height : des lectures
                 # valides antérieures restent utiles pour détecter un saut aberrant.
         except Exception as exc:
-            self._run_emergency_actions(str(exc))
+            self._run_emergency_actions(str(exc), recent_samples)
             return False
         finally:
             stop()

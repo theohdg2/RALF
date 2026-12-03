@@ -16,9 +16,9 @@ if /i "%~dp0"=="%destination%" (
 robocopy "%source%" "%destination%." utils.py simulation.py settings.toml settings.py servo.py intelligence.py code_test_show_values.py code.py code.example.py available_musics.py /IS /IT /R:2 /W:1
 if errorlevel 8 exit /b 1
 
-if exist "%source%\lib\" (
-    robocopy "%source%\lib" "%destination%lib" /E /IS /IT /XJ /R:2 /W:1
-    if errorlevel 8 exit /b 1
-)
+@REM if exist "%source%\lib\" (
+@REM     robocopy "%source%\lib" "%destination%lib" /E /IS /IT /XJ /R:2 /W:1
+@REM     if errorlevel 8 exit /b 1
+@REM )
 
 exit /b 0

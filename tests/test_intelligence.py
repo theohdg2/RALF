@@ -1,4 +1,6 @@
 """Tests sur PC par simulation des lectures et actionneurs (aucun matériel requis)."""
+import contextlib
+import io
 import importlib.util
 import pathlib
 import sys
@@ -68,7 +70,7 @@ def load_module(readings, brightness_fn=None, *, mode="CONTRAST_OR_DISTANCE", ov
     fake_utils.settings = settings
     fake_utils.DFRobot_URM09 = FakeDistance
     fake_utils.Sensor = FakeSensor
-    fake_utils.AvailableMusics = types.SimpleNamespace(BIRTHDAY=["note"])
+    fake_utils.AvailableMusics = types.SimpleNamespace(BIRTHDAY=["note"], INIT_ERROR=["error"])
     fake_utils.error_leds_state = lambda: logger.append(("error_leds", None))
     fake_utils.set_mission_leds = lambda *rgb: logger.append(("phase_leds", rgb))
     fake_utils.forward = lambda speed: logger.append(("motor", speed))
@@ -139,6 +141,36 @@ class IntelligenceTests(unittest.TestCase):
                 self.assertTrue(engine.run_intelligence())
                 self.assertLessEqual(height.heights[-1], 5)
 
+    def test_reports_trigger_source_for_final_marker(self):
+        for bright_height, source in (
+            (0, "ultrasons uniquement"),
+            (5.9, "luminosite uniquement"),
+            (5.0, "ultrasons et luminosite"),
+        ):
+            with self.subTest(source=source):
+                steps = [round(60 - i * 0.1, 1) for i in range(580)]
+                engine, _, _, _, _ = load_module(
+                    steps, brightness_fn=lambda h: 90 if h <= bright_height else 60)
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    self.assertTrue(engine.run_intelligence())
+                self.assertIn("Declenchement du repere 3 : " + source, output.getvalue())
+
+    def test_wider_stop_window_freezes_reference_before_old_window(self):
+        steps = [round(60 - i * 0.1, 1) for i in range(580)]
+        engine, _, height, _, _ = load_module(
+            steps, brightness_fn=lambda h: 90 if 6.5 <= h <= 6.9 else 60,
+            overrides={"STOP_BRIGHTNESS_DETECTION_WINDOW": 2})
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertTrue(engine.run_intelligence())
+        self.assertIn("Declenchement du repere 3 : luminosite uniquement", output.getvalue())
+        self.assertEqual(height.heights[-1], 6.8)
+
+    def test_overlapping_stop_window_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "STOP_BRIGHTNESS_DETECTION_WINDOW"):
+            load_module([60], overrides={"STOP_BRIGHTNESS_DETECTION_WINDOW": 4})
+
     def test_no_contrast_mode_stops_at_height(self):
         steps = [round(60 - i * 0.1, 1) for i in range(600)]
         engine, log, height, _, _ = load_module(steps, mode="DISTANCE_ONLY")
@@ -153,6 +185,17 @@ class IntelligenceTests(unittest.TestCase):
         self.assertNotIn(("trap", 135), log)
         self.assertIn(("error_leds", None), log)
         self.assertEqual(log[-1], ("trap", 90))
+
+    def test_configuration_error_identifies_value_and_rule(self):
+        for overrides, expected in (
+            ({"SENSOR_READ_INTERVAL_S": 0}, "SENSOR_READ_INTERVAL_S = 0, nombre attendu"),
+            ({"STOP_PROPAGATION_HEIGHT": "cinq"}, "STOP_PROPAGATION_HEIGHT = 'cinq'"),
+            ({"BRIGHTNESS_DETECTION_WINDOW": 3}, "END_PROPAGATION_HEIGHT (10) - STOP_PROPAGATION_HEIGHT (5)"),
+            ({"MAX_MEDIAN_JUMP_CM": 1}, "MAX_MEDIAN_JUMP_CM = 1"),
+        ):
+            with self.subTest(overrides=overrides), self.assertRaises(ValueError) as error:
+                load_module([60], overrides=overrides)
+            self.assertIn(expected, str(error.exception))
 
     def test_invalid_power_refused_before_motor(self):
         for value in [-1, 0, 101, True, "50"]:
