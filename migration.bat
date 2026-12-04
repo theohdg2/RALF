@@ -13,7 +13,15 @@ if /i "%~dp0"=="%destination%" (
     exit /b 1
 )
 
-robocopy "%source%" "%destination%." utils.py simulation.py settings.toml settings.py servo.py intelligence.py code_test_show_values.py code.py code.example.py available_musics.py /IS /IT /R:2 /W:1
+set "files=code.py intelligence.py telemetry.py settings.py settings.toml utils.py servo.py available_musics.py simulation.py"
+for %%F in (%files%) do (
+    if not exist "%~dp0%%F" (
+        echo Fichier source manquant : %%F
+        exit /b 1
+    )
+)
+
+robocopy "%source%" "%destination%." %files% /IS /IT /R:2 /W:1
 if errorlevel 8 exit /b 1
 
 @REM if exist "%source%\lib\" (

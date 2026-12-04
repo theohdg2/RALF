@@ -45,7 +45,7 @@ class ErrorResetTests(unittest.TestCase):
             self.assertFalse(engine.run_intelligence())
         self.assertIn("-16.67 %", output.getvalue())
         self.assertIn("60 -> 50 cm", output.getvalue())
-        self.assertIn("[(60, 60.0), (50, 60.0), (50, 60.0)]", output.getvalue())
+        self.assertIn("[(50, 60.0), (50, 60.0)]", output.getvalue())
         self.assertIn(("error_leds", None), log)
 
 
@@ -84,11 +84,11 @@ class ErrorResetTests(unittest.TestCase):
         scope["play_music"] = lambda tune: calls.append(("music", tune))
         scope["Intelligence"] = lambda *_: engine
         scope["show_ready_state"] = lambda mode: calls.append(("ready", mode))
-        scope["handle_start_action"] = lambda _, mode: calls.append(("mission", mode)) or True
+        scope["handle_start_action"] = lambda _, mode, _uart: calls.append(("mission", mode)) or True
         scope["is_button_pressed"] = lambda _: next(button_states)
         button_states = iter((True, True, True, False, True, False, True, False,
                               True, True, False, True, False))
-        scope["is_long_start_press"] = lambda _: next(gestures)
+        scope["is_long_start_press"] = lambda *_: next(gestures)
 
         with self.assertRaises(StopIteration):
             loop()
@@ -107,7 +107,7 @@ class ErrorResetTests(unittest.TestCase):
         self.assertTrue(engine.run_intelligence(
             sample_reporter=lambda *details: reported.append((clock.t, details))))
         self.assertGreater(len(reported), 1)
-        self.assertEqual(reported[0][1][:4], (1, 58, 59, 19))
+        self.assertEqual(reported[0][1][:4], (1, 57, 58, 19))
         self.assertEqual(reported[0][1][7], 60)
         optical = next(details for _, details in reported if details[11] is not None)
         self.assertAlmostEqual(optical[11], 42)

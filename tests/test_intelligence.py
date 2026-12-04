@@ -87,6 +87,66 @@ def load_module(readings, brightness_fn=None, *, mode="CONTRAST_OR_DISTANCE", ov
 
 
 class IntelligenceTests(unittest.TestCase):
+    def test_zero_arming_offset_starts_approach_immediately_after_validation(self):
+        engine, log, _, _, _ = load_module(
+            range(60, -1, -1), overrides={"MOTOR_POWER_ARMING": 19, "ARMING_END_OFFSET_CM": 0})
+        starts = []
+        self.assertTrue(engine.run_intelligence(start_reporter=starts.append))
+        self.assertEqual(starts, ["before_release"])
+        self.assertEqual([power for action, power in log if action == "motor"], [37, 61, 23])
+
+    def test_arming_power_precedes_approach_after_height_validation(self):
+        engine, log, _, _, _ = load_module(
+            range(60, -1, -1), overrides={"MOTOR_POWER_ARMING": 19, "ARMING_END_OFFSET_CM": 5})
+        starts, transitions = [], []
+        self.assertTrue(engine.run_intelligence(
+            start_reporter=starts.append,
+            transition_reporter=lambda *details: transitions.append(details)))
+        self.assertEqual(starts, ["arming"])
+        self.assertEqual(transitions[0][:3], (0, "hauteur de fin d'armement", 0))
+        self.assertEqual([power for action, power in log if action == "motor"], [19, 37, 61, 23])
+
+    def test_cable_offset_applies_to_start_and_reported_thresholds(self):
+        overrides = {"START_PROPAGATION_HEIGHT": 180, "END_PROPAGATION_HEIGHT": 100,
+                     "STOP_PROPAGATION_HEIGHT": 30, "SENSOR_BELOW_CABLE_CM": 16}
+        engine, log, _, _, _ = load_module([164] * 30, overrides=overrides)
+        self.assertEqual(engine.height_on_cable(164), 180)
+        self.assertIsNone(engine.height_on_cable(-1))
+        self.assertIsNone(engine.run_intelligence())
+        self.assertFalse(any(action == "motor" for action, _ in log))
+
+        engine, _, _, _, _ = load_module(range(174, -1, -1), overrides=overrides)
+        reports = []
+        self.assertTrue(engine.run_intelligence(sample_reporter=lambda *details: reports.append(details)))
+        self.assertEqual(reports[0][:4], (1, 187, 188, 179))
+        changed = dict(engine.mission_settings(), sensor_below_cable_cm=14)
+        self.assertIsNone(engine.update_mission_settings(changed))
+        self.assertEqual(engine.height_on_cable(164), 178)
+        self.assertEqual(engine.start_propagation_height, 180)
+
+    def test_start_stays_disarmed_below_first_marker_despite_spikes(self):
+        for readings in ([157] * 25, [157, 190, 190, -1] * 7):
+            with self.subTest(readings=readings[:4]):
+                engine, log, _, _, _ = load_module(
+                    readings, overrides={"START_PROPAGATION_HEIGHT": 180})
+                self.assertIsNone(engine.run_intelligence())
+                self.assertFalse(any(action == "motor" for action, _ in log))
+                self.assertNotIn(("error_leds", None), log)
+
+    def test_start_waits_for_three_coherent_above_marker_readings(self):
+        readings = [157, 193, 157, 192, 191, 190]
+        engine, _, sensor, _, module = load_module(
+            readings, overrides={"START_PROPAGATION_HEIGHT": 180})
+        starts = []
+
+        def forward(_):
+            starts.append(sensor.heights[:])
+            raise RuntimeError("End of test after validated start")
+
+        module.forward = forward
+        self.assertFalse(engine.run_intelligence())
+        self.assertEqual(starts, [readings])
+
     def test_three_steps_distance_fallback(self):
         engine, log, height, _, _ = load_module(range(60, -1, -1))
         self.assertTrue(engine.run_intelligence())
@@ -140,6 +200,77 @@ class IntelligenceTests(unittest.TestCase):
                 engine, _, height, _, _ = load_module(steps, brightness_fn=brightness)
                 self.assertTrue(engine.run_intelligence())
                 self.assertLessEqual(height.heights[-1], 5)
+
+    def test_tape_sequence_accepts_either_configured_order_at_all_markers(self):
+        for order, colors in (("white_black", (90, 20)), ("black_white", (20, 90))):
+            with self.subTest(order=order):
+                readings = [round(60 - i * 0.1, 1) for i in range(580)]
+
+                def brightness(h):
+                    for target in (20, 10, 5):
+                        if target + 0.5 <= h <= target + 0.8:
+                            return colors[0]
+                        if target + 0.1 <= h <= target + 0.4:
+                            return colors[1]
+                    return 60
+
+                for configured, expected in ((order, True), (
+                        "black_white" if order == "white_black" else "white_black", False)):
+                    engine, _, _, _, _ = load_module(
+                        readings, brightness_fn=brightness,
+                        overrides={"TAPE_ORDER": configured, "START_TRIGGER_MODE": "light",
+                                   "END_TRIGGER_MODE": "light", "STOP_TRIGGER_MODE": "light"})
+                    transitions = []
+                    self.assertEqual(engine.run_intelligence(
+                        transition_reporter=lambda *details: transitions.append(details)), expected)
+                    self.assertEqual([details[1] for details in transitions],
+                                     ["luminosite uniquement"] * (3 if expected else 0))
+
+    def test_dual_mode_waits_for_both_conditions_or_falls_back_after_window(self):
+        for contrast in (True, False):
+            with self.subTest(contrast=contrast):
+                steps = [round(60 - i * 0.1, 1) for i in range(580)]
+                engine, log, height, _, _ = load_module(
+                    steps, brightness_fn=lambda h: 90 if contrast and h <= 5.9 else 60,
+                    overrides={"STOP_TRIGGER_MODE": "dual"})
+                transitions = []
+                self.assertTrue(engine.run_intelligence(
+                    transition_reporter=lambda *details: transitions.append(details)))
+                if contrast:
+                    self.assertEqual(transitions[-1][:3], (3, "ultrasons et luminosite", 0))
+                    self.assertEqual(height.heights[-1], 4.9)
+                else:
+                    self.assertEqual(transitions[-1][:2],
+                                     (3, "secours ultrasons : validation optique absente"))
+                    self.assertLess(transitions[-1][2], -1)
+                    self.assertNotIn(("error_leds", None), log)
+
+    def test_dual_mode_rejects_non_overlapping_threshold_and_window(self):
+        with self.assertRaisesRegex(ValueError, "SECURITY_LEEWAY"):
+            load_module([60], overrides={"START_TRIGGER_MODE": "dual", "SECURITY_LEEWAY": 2})
+
+    def test_light_only_stop_ignores_distance_threshold_and_reports_deltas(self):
+        steps = [round(60 - i * 0.1, 1) for i in range(580)]
+        engine, _, height, _, _ = load_module(
+            steps, brightness_fn=lambda h: 90 if h <= 4.8 else 60,
+            overrides={"STOP_TRIGGER_MODE": "light"})
+        transitions = []
+        self.assertTrue(engine.run_intelligence(
+            transition_reporter=lambda *details: transitions.append(details)))
+        self.assertEqual(transitions[-1][:2], (3, "luminosite uniquement"))
+        self.assertLess(height.heights[-1], 5)
+        self.assertLess(transitions[-1][2], 0)
+        self.assertGreater(transitions[-1][3], 0)
+
+    def test_missing_optical_marker_aborts_without_advancing_phase(self):
+        engine, log, _, _, _ = load_module(
+            range(60, -1, -1), overrides={"START_TRIGGER_MODE": "light"})
+        transitions = []
+        self.assertFalse(engine.run_intelligence(
+            transition_reporter=lambda *details: transitions.append(details)))
+        self.assertEqual(transitions, [])
+        self.assertEqual([power for action, power in log if action == "motor"], [37])
+        self.assertIn(("error_leds", None), log)
 
     def test_reports_trigger_source_for_final_marker(self):
         for bright_height, source in (

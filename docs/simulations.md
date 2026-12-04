@@ -8,7 +8,7 @@ La collecte des événements attend une fermeture à 0°, alors que le programme
 
 La seed `0` du profil standard reproduit ce défaut. La descente retourne `OK`, laisse `end_cm` vide et le calcul du bilan lève `TypeError`.
 
-Les tableaux qui suivent décrivent les sorties archivées. Le changement de cadence et la fenêtre optique d’arrêt de ±2 cm de la version embarquée actuelle restent à évaluer dans une future campagne.
+Le simulateur classe un départ refusé par le contrôle de hauteur en `REFUSED` et le compte séparément des arrêts d’urgence. La hauteur du modèle représente celle du câble. Si le TOML fournit un décalage vertical sous le câble, le faux capteur en tient compte avant que le contrôleur ne convertisse la lecture. Les tableaux qui suivent décrivent les sorties archivées. Le changement de cadence et la fenêtre optique d’arrêt de ±2 cm de la version embarquée actuelle restent à évaluer dans une future campagne.
 
 ## Campagnes archivées avec des paires blanc-noir
 

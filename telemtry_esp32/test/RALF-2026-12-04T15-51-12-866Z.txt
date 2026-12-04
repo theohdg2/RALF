@@ -1,0 +1,734 @@
+﻿R.A.L.F. — Journal des messages reçus
+Export : 04/12/2026 16:51:12.857
+
+[04/12/2026 16:50:09.914] Distance : 3 cm | Luminosité : 6.251622 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.251622,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":3}
+
+[04/12/2026 16:50:10.234] Distance : 3 cm | Luminosité : 6.593422 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.593422,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":3}
+
+[04/12/2026 16:50:10.507] Distance : 3 cm | Luminosité : 6.569008 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.569008,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":3}
+
+[04/12/2026 16:50:10.772] Distance : 3 cm | Luminosité : 6.471352 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.471352,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":3}
+
+[04/12/2026 16:50:11.041] Distance : 3 cm | Luminosité : 6.446938 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.446938,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":3}
+
+[04/12/2026 16:50:11.362] Distance : 3 cm | Luminosité : 6.422523 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.422523,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":3}
+
+[04/12/2026 16:50:11.631] Distance : 3 cm | Luminosité : 6.593422 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.593422,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":3}
+
+[04/12/2026 16:50:11.900] Distance : 3 cm | Luminosité : 6.544594 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.544594,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":3}
+
+[04/12/2026 16:50:12.168] Distance : 3 cm | Luminosité : 6.471352 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.471352,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":3}
+
+[04/12/2026 16:50:12.489] Distance : 3 cm | Luminosité : 6.569008 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.569008,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":3}
+
+[04/12/2026 16:50:12.758] Distance : 3 cm | Luminosité : 6.715496 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.715496,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":3}
+
+[04/12/2026 16:50:13.027] Distance : 3 cm | Luminosité : 6.715496 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.715496,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":3}
+
+[04/12/2026 16:50:13.296] Distance : 3 cm | Luminosité : 6.446938 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.446938,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":3}
+
+[04/12/2026 16:50:13.616] Distance : 3 cm | Luminosité : 6.471352 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.471352,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":3}
+
+[04/12/2026 16:50:13.885] Distance : 4 cm | Luminosité : 6.593422 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.593422,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":4}
+
+[04/12/2026 16:50:14.154] Distance : 6 cm | Luminosité : 6.251622 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.251622,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":6}
+
+[04/12/2026 16:50:14.423] Distance : 15 cm | Luminosité : 6.666668 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.666668,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":15}
+
+[04/12/2026 16:50:14.743] Distance : 19 cm | Luminosité : 6.52018 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.52018,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":19}
+
+[04/12/2026 16:50:15.012] Distance : 20 cm | Luminosité : 6.837569 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.837569,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":20}
+
+[04/12/2026 16:50:15.280] Distance : 20 cm | Luminosité : 6.52018 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.52018,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":20}
+
+[04/12/2026 16:50:15.555] Distance : 20 cm | Luminosité : 6.495766 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.495766,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":20}
+
+[04/12/2026 16:50:15.881] Distance : 20 cm | Luminosité : 6.398106 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.398106,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":20}
+
+[04/12/2026 16:50:16.153] Distance : 20 cm | Luminosité : 6.544594 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.544594,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":20}
+
+[04/12/2026 16:50:16.420] Distance : 20 cm | Luminosité : 6.52018 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.52018,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":20}
+
+[04/12/2026 16:50:16.689] Distance : 20 cm | Luminosité : 6.324863 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.324863,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":20}
+
+[04/12/2026 16:50:17.010] Distance : 20 cm | Luminosité : 6.446938 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.446938,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":20}
+
+[04/12/2026 16:50:17.280] Distance : 20 cm | Luminosité : 6.495766 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.495766,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":20}
+
+[04/12/2026 16:50:17.549] Distance : 20 cm | Luminosité : 6.666668 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.666668,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":20}
+
+[04/12/2026 16:50:17.819] Distance : 20 cm | Luminosité : 6.398106 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.398106,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":20}
+
+[04/12/2026 16:50:18.140] Distance : 20 cm | Luminosité : 6.666668 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.666668,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":20}
+
+[04/12/2026 16:50:18.410] Distance : 19 cm | Luminosité : 6.569008 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.569008,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":19}
+
+[04/12/2026 16:50:18.680] Distance : 20 cm | Luminosité : 6.471352 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.471352,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":20}
+
+[04/12/2026 16:50:18.949] Distance : 20 cm | Luminosité : 6.446938 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.446938,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":20}
+
+[04/12/2026 16:50:19.271] Distance : 19 cm | Luminosité : 6.422523 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.422523,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":19}
+
+[04/12/2026 16:50:19.540] Distance : 19 cm | Luminosité : 6.446938 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.446938,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":19}
+
+[04/12/2026 16:50:19.810] Distance : 18 cm | Luminosité : 6.373692 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.373692,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":18}
+
+[04/12/2026 16:50:20.079] Distance : 19 cm | Luminosité : 6.373692 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.373692,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":19}
+
+[04/12/2026 16:50:20.401] Distance : 19 cm | Luminosité : 6.398106 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.398106,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":19}
+
+[04/12/2026 16:50:20.671] Distance : 19 cm | Luminosité : 6.349277 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.349277,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":19}
+
+[04/12/2026 16:50:20.941] Distance : 19 cm | Luminosité : 6.569008 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.569008,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":19}
+
+[04/12/2026 16:50:21.210] Distance : 19 cm | Luminosité : 6.495766 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.495766,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":19}
+
+[04/12/2026 16:50:21.531] Distance : 19 cm | Luminosité : 6.495766 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.495766,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":19}
+
+[04/12/2026 16:50:21.801] Distance : 18 cm | Luminosité : 6.73991 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.73991,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":18}
+
+[04/12/2026 16:50:22.070] Distance : 19 cm | Luminosité : 6.471352 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.471352,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":19}
+
+[04/12/2026 16:50:22.340] Distance : 19 cm | Luminosité : 6.544594 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.544594,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":19}
+
+[04/12/2026 16:50:22.661] Distance : 18 cm | Luminosité : 6.52018 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.52018,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":18}
+
+[04/12/2026 16:50:22.930] Distance : 18 cm | Luminosité : 6.861983 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.861983,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":18}
+
+[04/12/2026 16:50:23.200] Distance : 19 cm | Luminosité : 6.324863 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.324863,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":19}
+
+[04/12/2026 16:50:23.469] Distance : 19 cm | Luminosité : 6.569008 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.569008,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":19}
+
+[04/12/2026 16:50:23.789] Distance : 19 cm | Luminosité : 6.30045 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.30045,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":19}
+
+[04/12/2026 16:50:24.058] Distance : 19 cm | Luminosité : 6.495766 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.495766,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":19}
+
+[04/12/2026 16:50:24.327] Distance : 19 cm | Luminosité : 6.666668 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.666668,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":19}
+
+[04/12/2026 16:50:24.596] Distance : 19 cm | Luminosité : 6.642254 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.642254,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":19}
+
+[04/12/2026 16:50:24.916] Distance : 22 cm | Luminosité : 6.349277 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.349277,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":22}
+
+[04/12/2026 16:50:25.185] Distance : 101 cm | Luminosité : 6.593422 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.593422,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":101}
+
+[04/12/2026 16:50:25.454] Distance : 103 cm | Luminosité : 6.52018 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.52018,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":103}
+
+[04/12/2026 16:50:25.724] Distance : 106 cm | Luminosité : 6.349277 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.349277,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":106}
+
+[04/12/2026 16:50:26.044] Distance : 104 cm | Luminosité : 6.30045 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.30045,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":104}
+
+[04/12/2026 16:50:26.313] Distance : 99 cm | Luminosité : 6.593422 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.593422,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":99}
+
+[04/12/2026 16:50:26.582] Distance : 20 cm | Luminosité : 6.446938 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.446938,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":20}
+
+[04/12/2026 16:50:26.851] Distance : 10 cm | Luminosité : 6.495766 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.495766,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":10}
+
+[04/12/2026 16:50:27.171] Distance : 8 cm | Luminosité : 6.422523 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.422523,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":8}
+
+[04/12/2026 16:50:27.440] Distance : 8 cm | Luminosité : 6.471352 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.471352,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":8}
+
+[04/12/2026 16:50:27.709] Distance : 7 cm | Luminosité : 6.495766 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.495766,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:27.978] Distance : 6 cm | Luminosité : 6.398106 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.398106,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":6}
+
+[04/12/2026 16:50:28.298] Distance : 7 cm | Luminosité : 6.251622 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.251622,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:28.567] Distance : 7 cm | Luminosité : 6.52018 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.52018,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:28.836] Distance : 7 cm | Luminosité : 6.666668 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.666668,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:29.105] Distance : 7 cm | Luminosité : 6.569008 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.569008,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:29.435] Distance : 7 cm | Luminosité : 6.446938 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.446938,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:29.694] Distance : 7 cm | Luminosité : 6.471352 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.471352,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:29.963] Distance : 7 cm | Luminosité : 6.276036 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.276036,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:30.232] Distance : 7 cm | Luminosité : 6.324863 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.324863,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:30.552] Distance : 6 cm | Luminosité : 6.446938 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.446938,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":6}
+
+[04/12/2026 16:50:30.821] Distance : 7 cm | Luminosité : 6.544594 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.544594,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:31.090] Distance : 6 cm | Luminosité : 6.471352 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.471352,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":6}
+
+[04/12/2026 16:50:31.358] Distance : 6 cm | Luminosité : 6.593422 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.593422,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":6}
+
+[04/12/2026 16:50:31.678] Distance : 6 cm | Luminosité : 6.73991 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.73991,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":6}
+
+[04/12/2026 16:50:31.947] Distance : 7 cm | Luminosité : 6.446938 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.446938,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:32.216] Distance : 6 cm | Luminosité : 6.398106 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.398106,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":6}
+
+[04/12/2026 16:50:32.485] Distance : 6 cm | Luminosité : 6.398106 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.398106,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":6}
+
+[04/12/2026 16:50:32.805] Distance : 7 cm | Luminosité : 6.373692 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.373692,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:33.074] Distance : 7 cm | Luminosité : 6.569008 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.569008,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:33.354] Distance : 7 cm | Luminosité : 6.544594 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.544594,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:33.624] Distance : 7 cm | Luminosité : 6.471352 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.471352,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:33.945] Distance : 6 cm | Luminosité : 6.373692 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.373692,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":6}
+
+[04/12/2026 16:50:34.214] Distance : 7 cm | Luminosité : 6.52018 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.52018,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:34.484] Distance : 7 cm | Luminosité : 6.103608 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.103608,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:34.753] Distance : 7 cm | Luminosité : 6.324863 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.324863,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:35.074] Distance : 6 cm | Luminosité : 6.471352 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.471352,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":6}
+
+[04/12/2026 16:50:35.351] Distance : 7 cm | Luminosité : 6.544594 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.544594,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:35.613] Distance : 6 cm | Luminosité : 6.61784 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.61784,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":6}
+
+[04/12/2026 16:50:35.882] Distance : 7 cm | Luminosité : 6.52018 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.52018,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:36.203] Distance : 7 cm | Luminosité : 6.52018 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.52018,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:36.473] Distance : 6 cm | Luminosité : 6.642254 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.642254,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":6}
+
+[04/12/2026 16:50:36.742] Distance : 6 cm | Luminosité : 6.471352 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.471352,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":6}
+
+[04/12/2026 16:50:37.011] Distance : 7 cm | Luminosité : 6.349277 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.349277,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:37.333] Distance : 6 cm | Luminosité : 6.373692 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.373692,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":6}
+
+[04/12/2026 16:50:37.602] Distance : 7 cm | Luminosité : 6.373692 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.373692,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:37.872] Distance : 7 cm | Luminosité : 6.495766 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.495766,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:38.141] Distance : 7 cm | Luminosité : 6.764324 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.764324,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:38.463] Distance : 6 cm | Luminosité : 6.569008 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.569008,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":6}
+
+[04/12/2026 16:50:38.732] Distance : 6 cm | Luminosité : 6.446938 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.446938,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":6}
+
+[04/12/2026 16:50:38.905] CONFIRMATION | mission_settings | ACCEPTÉE | Reglages de mission appliques
+JSON : {"id":"1a59630eaafc6bc3-1","ok":true,"mission_active":false,"action":"mission_settings","detail":"Reglages de mission appliques","type":"ack","mode":"dev","emergency":false}
+
+[04/12/2026 16:50:38.968] Distance : 7 cm | Luminosité : 6.569008 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.569008,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:39.237] Distance : 7 cm | Luminosité : 6.471352 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.471352,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:39.506] Distance : 7 cm | Luminosité : 6.471352 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.471352,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:39.775] Distance : 7 cm | Luminosité : 6.544594 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.544594,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:40.094] Distance : 7 cm | Luminosité : 6.593422 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.593422,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":7}
+
+[04/12/2026 16:50:40.363] Distance : 8 cm | Luminosité : 6.276036 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.276036,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":8}
+
+[04/12/2026 16:50:40.632] Distance : 88 cm | Luminosité : 6.593422 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.593422,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":88}
+
+[04/12/2026 16:50:40.901] Distance : 99 cm | Luminosité : 6.398106 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.398106,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":99}
+
+[04/12/2026 16:50:41.221] Distance : 109 cm | Luminosité : 6.691082 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.691082,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":109}
+
+[04/12/2026 16:50:41.490] Distance : 113 cm | Luminosité : 6.495766 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.495766,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":113}
+
+[04/12/2026 16:50:41.759] Distance : 112 cm | Luminosité : 6.324863 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.324863,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":112}
+
+[04/12/2026 16:50:42.028] Distance : 111 cm | Luminosité : 6.569008 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.569008,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":111}
+
+[04/12/2026 16:50:42.348] Distance : 110 cm | Luminosité : 6.569008 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.569008,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":110}
+
+[04/12/2026 16:50:42.617] Distance : 108 cm | Luminosité : 6.398106 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.398106,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":108}
+
+[04/12/2026 16:50:42.886] Distance : 107 cm | Luminosité : 6.52018 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.52018,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":107}
+
+[04/12/2026 16:50:43.154] Distance : 107 cm | Luminosité : 6.52018 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.52018,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":107}
+
+[04/12/2026 16:50:43.474] Distance : 107 cm | Luminosité : 6.349277 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.349277,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":107}
+
+[04/12/2026 16:50:43.743] Distance : 106 cm | Luminosité : 6.73991 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.73991,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":106}
+
+[04/12/2026 16:50:44.012] Distance : 106 cm | Luminosité : 6.691082 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.691082,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":106}
+
+[04/12/2026 16:50:44.281] Distance : 106 cm | Luminosité : 6.103608 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.103608,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":106}
+
+[04/12/2026 16:50:44.600] Distance : 107 cm | Luminosité : 6.495766 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.495766,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":107}
+
+[04/12/2026 16:50:44.870] Distance : 107 cm | Luminosité : 6.642254 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.642254,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":107}
+
+[04/12/2026 16:50:45.139] Distance : 107 cm | Luminosité : 6.324863 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.324863,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":107}
+
+[04/12/2026 16:50:45.408] Distance : 106 cm | Luminosité : 6.30045 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.30045,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":106}
+
+[04/12/2026 16:50:45.727] Distance : 106 cm | Luminosité : 6.495766 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.495766,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":106}
+
+[04/12/2026 16:50:45.996] Distance : 105 cm | Luminosité : 6.30045 % | Phase : idle | Trappe : fermée | Mode : dev | Mission : inactive | Arrêt verrouillé : non
+JSON : {"mission_active":false,"emergency":false,"luminosite_pct":6.30045,"phase":"idle","trappe_ouverte":false,"type":"telemetry","mode":"dev","distance_cm":105}
+
+[04/12/2026 16:50:46.267] CONFIRMATION | start | ACCEPTÉE | Demarrage accepte par le programme
+JSON : {"id":"1a59630eaafc6bc3-2","ok":true,"mission_active":true,"action":"start","detail":"Demarrage accepte par le programme","type":"ack","mode":"dev","emergency":false}
+
+[04/12/2026 16:50:46.337] Distance : 107 cm | Luminosité : 6.544594 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 107 cm · seuil 79 cm · Δ +28.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.544594,"distance_cm":107,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":28,"median_cm":107,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:46.637] Distance : 107 cm | Luminosité : 6.47135 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 107 cm · seuil 79 cm · Δ +28.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.47135,"distance_cm":107,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":28,"median_cm":107,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:46.894] Distance : 105 cm | Luminosité : 6.398108 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 105 cm · seuil 79 cm · Δ +26.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.398108,"distance_cm":105,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":26,"median_cm":105,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:47.147] Distance : 105 cm | Luminosité : 6.446936 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 105 cm · seuil 79 cm · Δ +26.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.446936,"distance_cm":105,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":26,"median_cm":105,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:47.404] Distance : 107 cm | Luminosité : 6.544594 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 106 cm · seuil 79 cm · Δ +27.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.544594,"distance_cm":107,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":27,"median_cm":106,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:47.658] Distance : 108 cm | Luminosité : 6.446936 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 108 cm · seuil 79 cm · Δ +29.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.446936,"distance_cm":108,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":29,"median_cm":108,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:47.914] Distance : 106 cm | Luminosité : 6.495766 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 106 cm · seuil 79 cm · Δ +27.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.495766,"distance_cm":106,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":27,"median_cm":106,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:48.170] Distance : 107 cm | Luminosité : 6.446936 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 107 cm · seuil 79 cm · Δ +28.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.446936,"distance_cm":107,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":28,"median_cm":107,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:48.426] Distance : 106 cm | Luminosité : 6.349277 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 106 cm · seuil 79 cm · Δ +27.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.349277,"distance_cm":106,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":27,"median_cm":106,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:48.681] Distance : 106 cm | Luminosité : 6.446936 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 106 cm · seuil 79 cm · Δ +27.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.446936,"distance_cm":106,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":27,"median_cm":106,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:48.939] Distance : 105 cm | Luminosité : 6.446936 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 105 cm · seuil 79 cm · Δ +26.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.446936,"distance_cm":105,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":26,"median_cm":105,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:49.192] Distance : 106 cm | Luminosité : 6.569008 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 106 cm · seuil 79 cm · Δ +27.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.569008,"distance_cm":106,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":27,"median_cm":106,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:49.448] Distance : 105 cm | Luminosité : 6.544594 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 105 cm · seuil 79 cm · Δ +26.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.544594,"distance_cm":105,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":26,"median_cm":105,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:49.703] Distance : 104 cm | Luminosité : 6.349277 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 104 cm · seuil 79 cm · Δ +25.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.349277,"distance_cm":104,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":25,"median_cm":104,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:49.959] Distance : 102 cm | Luminosité : 6.764324 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 103 cm · seuil 79 cm · Δ +24.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.764324,"distance_cm":102,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":24,"median_cm":103,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:50.215] Distance : 101 cm | Luminosité : 6.593422 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 101 cm · seuil 79 cm · Δ +22.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.593422,"distance_cm":101,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":22,"median_cm":101,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:50.471] Distance : 100 cm | Luminosité : 6.47135 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 100 cm · seuil 79 cm · Δ +21.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.47135,"distance_cm":100,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":21,"median_cm":100,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:50.725] Distance : 99 cm | Luminosité : 6.69108 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 99 cm · seuil 79 cm · Δ +20.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.69108,"distance_cm":99,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":20,"median_cm":99,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:50.982] Distance : 97 cm | Luminosité : 6.446936 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 97 cm · seuil 79 cm · Δ +18.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.446936,"distance_cm":97,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":18,"median_cm":97,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:51.234] Distance : 96 cm | Luminosité : 6.52018 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 96 cm · seuil 79 cm · Δ +17.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.52018,"distance_cm":96,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":17,"median_cm":96,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:51.490] Distance : 95 cm | Luminosité : 6.52018 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 95 cm · seuil 79 cm · Δ +16.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.52018,"distance_cm":95,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":16,"median_cm":95,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:51.789] Distance : 94 cm | Luminosité : 6.544594 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 94 cm · seuil 79 cm · Δ +15.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.544594,"distance_cm":94,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":15,"median_cm":94,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:52.045] Distance : 93 cm | Luminosité : 6.544594 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 93 cm · seuil 79 cm · Δ +14.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.544594,"distance_cm":93,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":14,"median_cm":93,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:52.300] Distance : 92 cm | Luminosité : 6.715494 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 92 cm · seuil 79 cm · Δ +13.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.715494,"distance_cm":92,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":13,"median_cm":92,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:52.556] Distance : 91 cm | Luminosité : 6.324863 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 91 cm · seuil 79 cm · Δ +12.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.324863,"distance_cm":91,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":12,"median_cm":91,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:52.810] Distance : 90 cm | Luminosité : 6.373693 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 90 cm · seuil 79 cm · Δ +11.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.373693,"distance_cm":90,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":11,"median_cm":90,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:53.068] Distance : 89 cm | Luminosité : 6.52018 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 89 cm · seuil 79 cm · Δ +10.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.52018,"distance_cm":89,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":10,"median_cm":89,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:53.320] Distance : 88 cm | Luminosité : 6.47135 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 88 cm · seuil 79 cm · Δ +9.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.47135,"distance_cm":88,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":9,"median_cm":88,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:53.578] Distance : 87 cm | Luminosité : 6.642251 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 87 cm · seuil 79 cm · Δ +8.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.642251,"distance_cm":87,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":8,"median_cm":87,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:53.837] Distance : 86 cm | Luminosité : 6.373693 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 86 cm · seuil 79 cm · Δ +7.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.373693,"distance_cm":86,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":7,"median_cm":86,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:54.093] Distance : 85 cm | Luminosité : 6.666666 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 85 cm · seuil 79 cm · Δ +6.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.666666,"distance_cm":85,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":6,"median_cm":85,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:54.348] Distance : 84 cm | Luminosité : 6.251622 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 84 cm · seuil 79 cm · Δ +5.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.251622,"distance_cm":84,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":5,"median_cm":84,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:54.606] Distance : 83 cm | Luminosité : 6.52018 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 83 cm · seuil 79 cm · Δ +4.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.52018,"distance_cm":83,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":4,"median_cm":83,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:54.862] Distance : 82 cm | Luminosité : 6.52018 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 82 cm · seuil 79 cm · Δ +3.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 79–81 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.52018,"distance_cm":82,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":3,"median_cm":82,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:55.119] Distance : 80 cm | Luminosité : 6.47135 % | Phase : before_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 80 cm · seuil 79 cm · Δ +1.00 cm
+Luminosité · réf. 6.41 % · seuil 4.48 % · marge -1.99 pt · fenêtre 79–81 cm (dedans) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.47135,"distance_cm":80,"phase":"before_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":true,"distance_threshold_cm":79,"window_low_cm":79,"window_high_cm":81,"distance_delta_cm":1,"median_cm":80,"brightness_reference_pct":6.405282,"optical_threshold_pct":4.483694,"optical_margin_pct":-1.987656,"confirmations":0}}
+
+[04/12/2026 16:50:55.191] Ouverture · ultrasons uniquement | Δ hauteur 0.00 cm | Marge optique -1.96 pt
+JSON : {"source":"ultrasons uniquement","distance_delta_cm":0,"type":"transition","optical_margin_pct":-1.9632416,"marker":1}
+
+[04/12/2026 16:50:55.746] Distance : 78 cm | Luminosité : 6.30045 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 79 cm · seuil 49 cm · Δ +30.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.30045,"distance_cm":78,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":30,"median_cm":79,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:56.003] Distance : 77 cm | Luminosité : 6.276036 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 77 cm · seuil 49 cm · Δ +28.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.276036,"distance_cm":77,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":28,"median_cm":77,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:56.260] Distance : 76 cm | Luminosité : 6.30045 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 76 cm · seuil 49 cm · Δ +27.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.30045,"distance_cm":76,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":27,"median_cm":76,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:56.515] Distance : 77 cm | Luminosité : 6.30045 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 77 cm · seuil 49 cm · Δ +28.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.30045,"distance_cm":77,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":28,"median_cm":77,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:56.770] Distance : 77 cm | Luminosité : 6.47135 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 77 cm · seuil 49 cm · Δ +28.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.47135,"distance_cm":77,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":28,"median_cm":77,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:57.027] Distance : 77 cm | Luminosité : 6.349277 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 77 cm · seuil 49 cm · Δ +28.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.349277,"distance_cm":77,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":28,"median_cm":77,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:57.280] Distance : 77 cm | Luminosité : 6.373693 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 77 cm · seuil 49 cm · Δ +28.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.373693,"distance_cm":77,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":28,"median_cm":77,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:57.535] Distance : 77 cm | Luminosité : 6.495766 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 77 cm · seuil 49 cm · Δ +28.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.495766,"distance_cm":77,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":28,"median_cm":77,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:57.792] Distance : 77 cm | Luminosité : 6.22568 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 77 cm · seuil 49 cm · Δ +28.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.22568,"distance_cm":77,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":28,"median_cm":77,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:58.048] Distance : 77 cm | Luminosité : 6.152438 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 77 cm · seuil 49 cm · Δ +28.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.152438,"distance_cm":77,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":28,"median_cm":77,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:58.304] Distance : 76 cm | Luminosité : 6.30045 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 76 cm · seuil 49 cm · Δ +27.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.30045,"distance_cm":76,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":27,"median_cm":76,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:58.561] Distance : 77 cm | Luminosité : 6.349277 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 77 cm · seuil 49 cm · Δ +28.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.349277,"distance_cm":77,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":28,"median_cm":77,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:58.868] Distance : 78 cm | Luminosité : 6.251622 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 78 cm · seuil 49 cm · Δ +29.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.251622,"distance_cm":78,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":29,"median_cm":78,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:59.124] Distance : 75 cm | Luminosité : 6.446936 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 75 cm · seuil 49 cm · Δ +26.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.446936,"distance_cm":75,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":26,"median_cm":75,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:59.382] Distance : 74 cm | Luminosité : 6.544594 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 74 cm · seuil 49 cm · Δ +25.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.544594,"distance_cm":74,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":25,"median_cm":74,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:59.636] Distance : 73 cm | Luminosité : 6.349277 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 73 cm · seuil 49 cm · Δ +24.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.349277,"distance_cm":73,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":24,"median_cm":73,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:50:59.891] Distance : 71 cm | Luminosité : 6.349277 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 71 cm · seuil 49 cm · Δ +22.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.349277,"distance_cm":71,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":22,"median_cm":71,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:51:00.147] Distance : 69 cm | Luminosité : 6.22568 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 69 cm · seuil 49 cm · Δ +20.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.22568,"distance_cm":69,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":20,"median_cm":69,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:51:00.403] Distance : 67 cm | Luminosité : 6.398108 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 67 cm · seuil 49 cm · Δ +18.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.398108,"distance_cm":67,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":18,"median_cm":67,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:51:00.662] Distance : 64 cm | Luminosité : 6.617837 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 64 cm · seuil 49 cm · Δ +15.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.617837,"distance_cm":64,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":15,"median_cm":64,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:51:00.922] Distance : 61 cm | Luminosité : 6.47135 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 62 cm · seuil 49 cm · Δ +13.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.47135,"distance_cm":61,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":13,"median_cm":62,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:51:01.178] Distance : 58 cm | Luminosité : 6.373693 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 58 cm · seuil 49 cm · Δ +9.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.373693,"distance_cm":58,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":9,"median_cm":58,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:51:01.435] Distance : 56 cm | Luminosité : 6.22568 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 56 cm · seuil 49 cm · Δ +7.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.22568,"distance_cm":56,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":7,"median_cm":56,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:51:01.689] Distance : 53 cm | Luminosité : 6.398108 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 53 cm · seuil 49 cm · Δ +4.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 49–51 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.398108,"distance_cm":53,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":4,"median_cm":53,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:51:01.954] Distance : 50 cm | Luminosité : 6.30045 % | Phase : during_release | Trappe : ouverte | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 50 cm · seuil 49 cm · Δ +1.00 cm
+Luminosité · réf. 6.35 % · seuil 4.44 % · marge -1.86 pt · fenêtre 49–51 cm (dedans) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":true,"emergency":false,"luminosite_pct":6.30045,"distance_cm":50,"phase":"during_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":true,"distance_threshold_cm":49,"window_low_cm":49,"window_high_cm":51,"distance_delta_cm":1,"median_cm":50,"brightness_reference_pct":6.34783,"optical_threshold_pct":4.44348,"optical_margin_pct":-1.8569696,"confirmations":0}}
+
+[04/12/2026 16:51:01.980] Fermeture · ultrasons uniquement | Δ hauteur 0.00 cm | Marge optique -1.78 pt
+JSON : {"source":"ultrasons uniquement","distance_delta_cm":0,"type":"transition","optical_margin_pct":-1.782199,"marker":2}
+
+[04/12/2026 16:51:02.536] Distance : 45 cm | Luminosité : 6.152438 % | Phase : after_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 49 cm · seuil 30 cm · Δ +19.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 28–32 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.152438,"distance_cm":45,"phase":"after_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":30,"window_low_cm":28,"window_high_cm":32,"distance_delta_cm":19,"median_cm":49,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:51:02.795] Distance : 42 cm | Luminosité : 6.276036 % | Phase : after_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 43 cm · seuil 30 cm · Δ +13.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 28–32 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.276036,"distance_cm":42,"phase":"after_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":30,"window_low_cm":28,"window_high_cm":32,"distance_delta_cm":13,"median_cm":43,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:51:03.047] Distance : 40 cm | Luminosité : 6.373693 % | Phase : after_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 40 cm · seuil 30 cm · Δ +10.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 28–32 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.373693,"distance_cm":40,"phase":"after_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":30,"window_low_cm":28,"window_high_cm":32,"distance_delta_cm":10,"median_cm":40,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:51:03.304] Distance : 37 cm | Luminosité : 6.22568 % | Phase : after_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 38 cm · seuil 30 cm · Δ +8.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 28–32 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.22568,"distance_cm":37,"phase":"after_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":30,"window_low_cm":28,"window_high_cm":32,"distance_delta_cm":8,"median_cm":38,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:51:03.560] Distance : 34 cm | Luminosité : 6.324863 % | Phase : after_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 34 cm · seuil 30 cm · Δ +4.00 cm
+Luminosité · réf. — % · seuil — % · marge — · fenêtre 28–32 cm (dehors) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.324863,"distance_cm":34,"phase":"after_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":false,"distance_threshold_cm":30,"window_low_cm":28,"window_high_cm":32,"distance_delta_cm":4,"median_cm":34,"brightness_reference_pct":null,"optical_threshold_pct":null,"optical_margin_pct":null,"confirmations":0}}
+
+[04/12/2026 16:51:03.817] Distance : 31 cm | Luminosité : 6.324863 % | Phase : after_release | Trappe : fermée | Mode : dev | Mission : active | Arrêt verrouillé : non
+Ultrasons · médiane 31 cm · seuil 30 cm · Δ +1.00 cm
+Luminosité · réf. 6.31 % · seuil 1.26 % · marge -1.24 pt · fenêtre 28–32 cm (dedans) · confirmations 0/2
+JSON : {"mission_active":true,"trappe_ouverte":false,"emergency":false,"luminosite_pct":6.324863,"distance_cm":31,"phase":"after_release","type":"telemetry","mode":"dev","diagnostics":{"required":2,"in_window":true,"distance_threshold_cm":30,"window_low_cm":28,"window_high_cm":32,"distance_delta_cm":1,"median_cm":31,"brightness_reference_pct":6.306096,"optical_threshold_pct":1.261219,"optical_margin_pct":-1.242451,"confirmations":0}}
+
+[04/12/2026 16:51:03.905] Arrêt · ultrasons uniquement | Δ hauteur 0.00 cm | Marge optique -1.19 pt
+JSON : {"source":"ultrasons uniquement","distance_delta_cm":0,"type":"transition","optical_margin_pct":-1.1936204,"marker":3}

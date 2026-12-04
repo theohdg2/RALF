@@ -10,16 +10,25 @@ from wumons_i2c.dfr_urm09 import DFRobot_URM09
 START_PROPAGATION_HEIGHT = supervisor.get_setting("START_PROPAGATION_HEIGHT", 20)
 END_PROPAGATION_HEIGHT = supervisor.get_setting("END_PROPAGATION_HEIGHT", 10)
 STOP_PROPAGATION_HEIGHT = supervisor.get_setting("STOP_PROPAGATION_HEIGHT", 5)
+SENSOR_BELOW_CABLE_CM = supervisor.get_setting("SENSOR_BELOW_CABLE_CM", 0)
 SECURITY_LEEWAY = supervisor.get_setting("SECURITY_LEEWAY", 1)
 
 # Puissances PWM (%) ; ne représentent pas des vitesses mesurées.
+MOTOR_POWER_ARMING = supervisor.get_setting("MOTOR_POWER_ARMING", 40)
+ARMING_END_OFFSET_CM = supervisor.get_setting("ARMING_END_OFFSET_CM", 0)
 MOTOR_POWER_BEFORE_RELEASE = supervisor.get_setting("MOTOR_POWER_BEFORE_RELEASE", 100)
 MOTOR_POWER_DURING_RELEASE = supervisor.get_setting("MOTOR_POWER_DURING_RELEASE", 100)
 MOTOR_POWER_AFTER_RELEASE = supervisor.get_setting("MOTOR_POWER_AFTER_RELEASE", 100)
 
+TAPE_ORDER = supervisor.get_setting("TAPE_ORDER", "white_black")
+BRIGHTNESS_RISE_DETECTION = supervisor.get_setting("BRIGHTNESS_RISE_DETECTION", 20)
 BRIGHTNESS_DROP_DETECTION = supervisor.get_setting("BRIGHTNESS_DROP_DETECTION", 30)
 STOP_BRIGHTNESS_CHANGE_PERCENT = supervisor.get_setting("STOP_BRIGHTNESS_CHANGE_PERCENT", 20)
 STOP_DETECTION_MODE = supervisor.get_setting("STOP_DETECTION_MODE", "CONTRAST_OR_DISTANCE")
+
+START_TRIGGER_MODE = supervisor.get_setting("START_TRIGGER_MODE", "both")
+END_TRIGGER_MODE = supervisor.get_setting("END_TRIGGER_MODE", "both")
+STOP_TRIGGER_MODE = supervisor.get_setting("STOP_TRIGGER_MODE")
 
 MAX_INVALID_READINGS = supervisor.get_setting("MAX_INVALID_READINGS", 8)
 DISTANCE_SAMPLES = supervisor.get_setting("DISTANCE_SAMPLES", 3)
@@ -32,6 +41,7 @@ BRIGHTNESS_DETECTION_WINDOW = supervisor.get_setting("BRIGHTNESS_DETECTION_WINDO
 STOP_BRIGHTNESS_DETECTION_WINDOW = supervisor.get_setting("STOP_BRIGHTNESS_DETECTION_WINDOW", 2)
 TRAPDOOR_OPEN_ANGLE = supervisor.get_setting("TRAPDOOR_OPEN_ANGLE", 135)
 SENSOR_READ_INTERVAL_S = supervisor.get_setting("SENSOR_READ_INTERVAL_S", 0.005)
+START_VALIDATION_TIMEOUT_S = supervisor.get_setting("START_VALIDATION_TIMEOUT_S", 1)
 MAX_RUN_TIME_S = supervisor.get_setting("MAX_RUN_TIME_S", 120)
 DEVELOPMENT_MODE_HOLD_S = supervisor.get_setting("DEVELOPMENT_MODE_HOLD_S", 2)
 ERROR_RESET_HOLD_S = supervisor.get_setting("ERROR_RESET_HOLD_S", 2)
@@ -51,9 +61,17 @@ def _configured_pin(key, default):
     return pin
 
 
-TRAPDOOR_GP = _configured_pin("TRAPDOOR_GP", 1)
+TRAPDOOR_GP = _configured_pin("TRAPDOOR_GP", 3)
 START_BUTTON_GP = _configured_pin("START_BUTTON_GP", 28)
 BRIGHTNESS_SENSOR = _configured_pin("BRIGHTNESS_SENSOR_GP", 26)
+
+def telemetry_pins():
+    tx = _configured_pin("TELEMETRY_TX_GP", 0)
+    rx = _configured_pin("TELEMETRY_RX_GP", 1)
+    if TRAPDOOR_GP in (tx, rx):
+        raise ValueError("TELEMETRY_TX_GP/TELEMETRY_RX_GP en conflit avec TRAPDOOR_GP")
+    return tx, rx
+
 
 MOTOR_PORT = supervisor.get_setting("MOTOR_PORT", "M2")
 _MOTOR_PINS = {

@@ -23,6 +23,16 @@ from utils import (
 
 
 class Intelligence:
+    MISSION_SETTINGS = (
+        "start_propagation_height", "end_propagation_height", "stop_propagation_height",
+        "motor_power_before_release", "motor_power_during_release", "motor_power_after_release",
+        "start_trigger_mode", "end_trigger_mode", "stop_trigger_mode",
+        "security_leeway", "brightness_detection_window", "stop_brightness_detection_window",
+        "brightness_drop_detection", "stop_brightness_change_percent", "brightness_confirm_samples",
+        "motor_power_arming", "arming_end_offset_cm", "start_validation_timeout_s",
+        "tape_order", "brightness_rise_detection", "sensor_below_cable_cm",
+    )
+
     BEFORE_RELEASE = 0
     DURING_RELEASE = 1
     AFTER_RELEASE = 2
@@ -35,14 +45,22 @@ class Intelligence:
         self.end_propagation_height = settings.END_PROPAGATION_HEIGHT
         self.stop_propagation_height = settings.STOP_PROPAGATION_HEIGHT
         self.security_leeway = settings.SECURITY_LEEWAY
+        self.sensor_below_cable_cm = getattr(settings, "SENSOR_BELOW_CABLE_CM", 0)
 
         self.motor_power_before_release = settings.MOTOR_POWER_BEFORE_RELEASE
         self.motor_power_during_release = settings.MOTOR_POWER_DURING_RELEASE
         self.motor_power_after_release = settings.MOTOR_POWER_AFTER_RELEASE
 
         self.brightness_drop_detection = settings.BRIGHTNESS_DROP_DETECTION
+        self.brightness_rise_detection = getattr(settings, "BRIGHTNESS_RISE_DETECTION", 20)
+        self.tape_order = getattr(settings, "TAPE_ORDER", "contrast")
         self.stop_brightness_change_percent = settings.STOP_BRIGHTNESS_CHANGE_PERCENT
         self.stop_detection_mode = settings.STOP_DETECTION_MODE
+        self.start_trigger_mode = getattr(settings, "START_TRIGGER_MODE", "both")
+        self.end_trigger_mode = getattr(settings, "END_TRIGGER_MODE", "both")
+        self.stop_trigger_mode = getattr(settings, "STOP_TRIGGER_MODE", None)
+        if self.stop_trigger_mode is None:
+            self.stop_trigger_mode = "distance" if self.stop_detection_mode == "DISTANCE_ONLY" else "both"
         self.max_invalid_readings = settings.MAX_INVALID_READINGS
         self.distance_samples = settings.DISTANCE_SAMPLES
         self.max_height_change_cm_per_reading = settings.MAX_HEIGHT_CHANGE_CM_PER_READING
@@ -55,11 +73,39 @@ class Intelligence:
             settings, "STOP_BRIGHTNESS_DETECTION_WINDOW", self.brightness_detection_window)
         self.trapdoor_open_angle = settings.TRAPDOOR_OPEN_ANGLE
         self.sensor_read_interval_s = settings.SENSOR_READ_INTERVAL_S
+        self.motor_power_arming = getattr(settings, "MOTOR_POWER_ARMING", self.motor_power_before_release)
+        self.arming_end_offset_cm = getattr(settings, "ARMING_END_OFFSET_CM", 0)
         self.max_run_time_s = settings.MAX_RUN_TIME_S
+        self.start_validation_timeout_s = getattr(settings, "START_VALIDATION_TIMEOUT_S", 1)
 
         error = self._configuration_error()
         if error is not None:
             raise ValueError("Configuration invalide - " + error)
+
+    def mission_settings(self):
+        return {key: getattr(self, key) for key in self.MISSION_SETTINGS}
+
+    def update_mission_settings(self, values):
+        """Applique les six reglages ensemble, ou conserve les precedents."""
+        if not isinstance(values, dict) or set(values) != set(self.MISSION_SETTINGS):
+            return "Reglages de mission incomplets ou inconnus"
+        for key in self.MISSION_SETTINGS[3:6] + ("motor_power_arming",):
+            if not self._number_in_range(values[key], 1, 100):
+                return "{} : puissance attendue entre 1 et 100 %".format(key.upper())
+        previous = self.mission_settings()
+        error = None
+        try:
+            for key, value in values.items():
+                setattr(self, key, value)
+            error = self._configuration_error()
+        except Exception:
+            error = "Validation des reglages impossible"
+            raise
+        finally:
+            if error is not None:
+                for key, value in previous.items():
+                    setattr(self, key, value)
+        return error
 
     @staticmethod
     def _number_in_range(value, minimum, maximum, min_inclusive=True):
@@ -88,23 +134,47 @@ class Intelligence:
             return "capteur de luminosite = {!r}, Sensor attendu".format(self.brightness_sensor)
 
         for key, minimum, maximum, inclusive in (
+            ("MOTOR_POWER_ARMING", 0, 100, False),
+            ("ARMING_END_OFFSET_CM", 0, 320, True),
             ("MOTOR_POWER_BEFORE_RELEASE", 0, 100, False),
             ("MOTOR_POWER_DURING_RELEASE", 0, 100, False),
             ("MOTOR_POWER_AFTER_RELEASE", 0, 100, False),
+            ("SENSOR_BELOW_CABLE_CM", 0, 320, True),
             ("SECURITY_LEEWAY", 0, 10, False),
             ("BRIGHTNESS_DETECTION_WINDOW", 0, 10, False),
             ("STOP_BRIGHTNESS_DETECTION_WINDOW", 0, 10, False),
+            ("BRIGHTNESS_RISE_DETECTION", 0, 100, False),
             ("BRIGHTNESS_DROP_DETECTION", 0, 100, False),
             ("STOP_BRIGHTNESS_CHANGE_PERCENT", 0, 100, False),
             ("MAX_HEIGHT_CHANGE_CM_PER_READING", 0, 320, False),
             ("TRAPDOOR_OPEN_ANGLE", 90, 180, True),
             ("SENSOR_READ_INTERVAL_S", 0, 1, False),
             ("MAX_RUN_TIME_S", 0, 3600, False),
+            ("START_VALIDATION_TIMEOUT_S", 0, 10, False),
         ):
             value = getattr(self, key.lower())
             if not self._number_in_range(value, minimum, maximum, inclusive):
                 return "{} = {!r}, nombre attendu dans {}{}, {}]".format(
                     key, value, "[" if inclusive else "]", minimum, maximum)
+
+        if self.stop_propagation_height < self.sensor_below_cable_cm:
+            return ("STOP_PROPAGATION_HEIGHT ({}) doit etre >= SENSOR_BELOW_CABLE_CM ({})"
+                    .format(self.stop_propagation_height, self.sensor_below_cable_cm))
+        if self.arming_end_offset_cm and not (
+                self.brightness_detection_window <= self.arming_end_offset_cm
+                <= 320 - self.start_propagation_height):
+            return "ARMING_END_OFFSET_CM doit placer la fin de l'armement entre la fenetre et 320 cm"
+        if self.tape_order not in ("white_black", "black_white", "contrast"):
+            return "TAPE_ORDER doit valoir white_black, black_white ou contrast"
+        for key in ("START_TRIGGER_MODE", "END_TRIGGER_MODE", "STOP_TRIGGER_MODE"):
+            value = getattr(self, key.lower())
+            if value not in ("distance", "both", "light", "dual"):
+                return "{} = {!r}, choix attendus distance, both, light ou dual".format(key, value)
+        if ("dual" in (self.start_trigger_mode, self.end_trigger_mode)
+                and self.security_leeway > self.brightness_detection_window):
+            return ("SECURITY_LEEWAY ({}) doit etre <= BRIGHTNESS_DETECTION_WINDOW ({}) "
+                    "pour valider les deux capteurs").format(
+                        self.security_leeway, self.brightness_detection_window)
 
         if self.stop_detection_mode not in ("DISTANCE_ONLY", "CONTRAST_OR_DISTANCE"):
             return ("STOP_DETECTION_MODE = {!r}, choix attendus DISTANCE_ONLY ou "
@@ -145,6 +215,12 @@ class Intelligence:
     def _valid_height(height):
         return isinstance(height, (int, float)) and not isinstance(height, bool) and 0 <= height <= 320
 
+    def height_on_cable(self, sensor_distance):
+        if not self._valid_height(sensor_distance):
+            # Conserver les codes d'invalidite sans les convertir en hauteur.
+            return None
+        return sensor_distance + self.sensor_below_cable_cm
+
     @staticmethod
     def _valid_brightness(brightness):
         return isinstance(brightness, (int, float)) and not isinstance(brightness, bool) and 0 <= brightness <= 100
@@ -152,16 +228,28 @@ class Intelligence:
     def _read_brightness(self):
         return self.brightness_sensor.get_value() * 100 / 65535
 
-    def _run_start_actions(self):
+    def _run_start_actions(self, should_stop=None):
         print("Premier repere : ouverture de la trappe.")
-        if not set_trapdoor_position(self.trapdoor_open_angle):
+        if should_stop is None:
+            positioned = set_trapdoor_position(self.trapdoor_open_angle)
+        else:
+            positioned = set_trapdoor_position(self.trapdoor_open_angle, should_stop=should_stop)
+            if not positioned and should_stop():
+                return False
+        if not positioned:
             raise RuntimeError("Impossible d'ouvrir la trappe")
         forward(self.motor_power_during_release)
         set_mission_leds(180, 0, 255)  # Violet
 
-    def _run_end_actions(self):
+    def _run_end_actions(self, should_stop=None):
         print("Deuxieme repere : fermeture de la trappe, descente maintenue.")
-        if not set_trapdoor_position(90):  # position de sécurité pour le transport
+        if should_stop is None:
+            positioned = set_trapdoor_position(90)
+        else:
+            positioned = set_trapdoor_position(90, should_stop=should_stop)
+            if not positioned and should_stop():
+                return False
+        if not positioned:
             raise RuntimeError("Impossible de fermer la trappe")
         forward(self.motor_power_after_release)
         set_mission_leds(255, 255, 255)  # Blanc
@@ -185,15 +273,15 @@ class Intelligence:
                 print("Variation de hauteur : indeterminee (reference a 0 cm)")
             print("Medianes : {} -> {} cm ; ecart : {:+g} cm ; limite : {} cm".format(
                 previous, current, difference, limit))
-        print("Dernieres lectures (hauteur en cm, luminosite en %) :", samples)
+        print("Dernieres lectures (hauteur du cable en cm, luminosite en %) :", samples)
         set_trapdoor_position(90)  # position de sécurité pour le transport
         error_leds_state()
         for i in range(3):
             play_music(AvailableMusics.INIT_ERROR)
             time.sleep(0.5)
 
-    def run_intelligence(self, sample_reporter=None):
-        """Retourne True pour une mission terminée, False pour un arrêt de sécurité.
+    def run_intelligence(self, sample_reporter=None, should_stop=None, transition_reporter=None, start_reporter=None):
+        """Retourne True en fin de mission, False en urgence, None si le départ est refusé.
 
         Le moteur et la trappe sont remis à leur état sûr par le bloc finally,
         même si une lecture ou un actionneur lève une exception.
@@ -206,28 +294,62 @@ class Intelligence:
         last_median_height = None
         consecutive_invalid = 0
         brightness_confirmations = 0
-        start_time = time.monotonic()
-        next_report_at = start_time
-
+        first_band_confirmed = False
+        sequence_enabled = self.tape_order != "contrast"
         try:
+            # La zone du premier repère commence au bord haut de la fenêtre.
+            arming_height = self.start_propagation_height + self.brightness_detection_window
+            deadline = time.monotonic() + self.start_validation_timeout_s
+            height = None
+            while time.monotonic() < deadline:
+                if should_stop is not None and should_stop():
+                    return False
+                height = self.height_on_cable(self.distance_sensor.get_distance())
+                if height is None or height <= arming_height:
+                    distance_history.clear()
+                else:
+                    if (distance_history and
+                            abs(height - distance_history[-1]) > self.max_height_change_cm_per_reading):
+                        distance_history.clear()
+                    distance_history.append(height)
+                    if len(distance_history) == self.distance_samples:
+                        break
+                time.sleep(max(self.sensor_read_interval_s, 0.05))
+            else:
+                print("Depart refuse : hauteur au-dessus de {} cm non confirmee ; derniere lecture {} cm."
+                      .format(arming_height, height))
+                return None
+
+            last_median_height = sorted(distance_history)[1]
+            start_time = time.monotonic()
+            next_report_at = start_time
             set_mission_leds(255, 255, 0)  # Jaune
-            forward(self.motor_power_before_release)
+            if should_stop is not None and should_stop():
+                return False
+            arming_end_height = self.start_propagation_height + self.arming_end_offset_cm
+            arming = bool(self.arming_end_offset_cm and last_median_height > arming_end_height)
+            if start_reporter is not None:
+                start_reporter("arming" if arming else "before_release")
+            forward(self.motor_power_arming if arming else self.motor_power_before_release)
             while True:
+                if should_stop is not None and should_stop():
+                    return False
                 if time.monotonic() - start_time >= self.max_run_time_s:
                     self._run_emergency_actions("duree maximale depassee", recent_samples)
                     return False
 
                 time.sleep(self.sensor_read_interval_s)
-                current_height = self.distance_sensor.get_distance()
+                current_height = self.height_on_cable(self.distance_sensor.get_distance())
                 current_brightness = self._read_brightness()
                 recent_samples.append((current_height, round(current_brightness, 2)))
                 if len(recent_samples) > 3:
                     recent_samples.pop(0)
 
-                if not self._valid_height(current_height):
+                if current_height is None:
                     consecutive_invalid += 1
                     distance_history.clear()
                     brightness_confirmations = 0
+                    first_band_confirmed = False
                     if consecutive_invalid >= self.max_invalid_readings:
                         self._run_emergency_actions("mesures ultrasoniques invalides", recent_samples)
                         return False
@@ -251,6 +373,7 @@ class Intelligence:
                         consecutive_invalid += 1
                         distance_history.clear()
                         brightness_confirmations = 0
+                        first_band_confirmed = False
                         if consecutive_invalid >= self.max_invalid_readings:
                             self._run_emergency_actions(
                                 "variation de distance incoherente", recent_samples,
@@ -261,15 +384,23 @@ class Intelligence:
 
                 last_median_height = median_height
                 consecutive_invalid = 0
+                if arming and median_height <= arming_end_height:
+                    if should_stop is not None and should_stop():
+                        return False
+                    arming = False
+                    forward(self.motor_power_before_release)
+                    if transition_reporter is not None:
+                        transition_reporter(0, "hauteur de fin d'armement",
+                                            median_height - arming_end_height, None)
 
                 window = self.brightness_detection_window
                 if phase == self.BEFORE_RELEASE:
                     target = self.start_propagation_height
-                    can_calibrate = median_height > target + self.security_leeway
+                    can_calibrate = median_height > target + max(self.security_leeway, window)
                 elif phase == self.DURING_RELEASE:
                     target = self.end_propagation_height
                     can_calibrate = (self.start_propagation_height - self.security_leeway
-                                     > median_height > target + self.security_leeway)
+                                     > median_height > target + max(self.security_leeway, window))
                 else:
                     target = self.stop_propagation_height
                     window = self.stop_brightness_detection_window
@@ -289,56 +420,100 @@ class Intelligence:
                 window_high = target + window
                 in_zone = window_low <= median_height <= window_high
                 final_phase = phase == self.AFTER_RELEASE
-                optical_enabled = not final_phase or self.stop_detection_mode == "CONTRAST_OR_DISTANCE"
+                trigger_mode = (self.start_trigger_mode if phase == self.BEFORE_RELEASE else
+                                self.stop_trigger_mode if final_phase else self.end_trigger_mode)
+                optical_enabled = trigger_mode != "distance"
                 distance_threshold = target if final_phase else target - self.security_leeway
-                distance_triggered = median_height <= distance_threshold
+                distance_triggered = trigger_mode != "light" and median_height <= distance_threshold
 
                 optical_threshold = None
                 optical_value = current_brightness
                 optical_margin = None
+                expected_band = None
+                if sequence_enabled and optical_enabled:
+                    white_expected = (self.tape_order == "white_black") != first_band_confirmed
+                    expected_band = "white" if white_expected else "black"
                 if (optical_enabled and brightness_reference is not None
                         and self._valid_brightness(current_brightness)):
-                    if final_phase and brightness_reference > 0:
+                    if expected_band == "white" and brightness_reference > 0:
+                        optical_threshold = brightness_reference * (1 + self.brightness_rise_detection / 100)
+                        optical_margin = optical_value - optical_threshold
+                    elif expected_band == "black" and brightness_reference > 0:
+                        optical_threshold = brightness_reference * (1 - self.brightness_drop_detection / 100)
+                        optical_margin = optical_threshold - optical_value
+                    elif not sequence_enabled and final_phase and brightness_reference > 0:
                         optical_value = abs(current_brightness - brightness_reference)
                         optical_threshold = brightness_reference * self.stop_brightness_change_percent / 100
                         optical_margin = optical_value - optical_threshold
-                    elif not final_phase:
+                    elif not sequence_enabled and not final_phase:
                         optical_threshold = brightness_reference * (1 - self.brightness_drop_detection / 100)
                         optical_margin = optical_threshold - optical_value
 
-                if in_zone and optical_margin is not None and optical_margin >= 0:
+                if not in_zone or optical_margin is None:
+                    first_band_confirmed = False
+                    brightness_confirmations = 0
+                elif optical_margin >= 0:
                     brightness_confirmations += 1
                 else:
                     brightness_confirmations = 0
                 brightness_triggered = brightness_confirmations >= self.brightness_confirm_samples
+                if sequence_enabled and brightness_triggered and not first_band_confirmed:
+                    first_band_confirmed = True
+                    brightness_confirmations = 0
+                    brightness_triggered = False
 
                 if sample_reporter is not None:
                     now = time.monotonic()
                     if now >= next_report_at:
                         sample_reporter(
-                            phase + 1, current_height, median_height, distance_threshold,
+                            0 if arming else phase + 1, current_height, median_height,
+                            arming_end_height if arming else distance_threshold,
                             window_low, window_high, in_zone, current_brightness,
                             brightness_reference, optical_enabled, optical_value, optical_threshold,
                             optical_margin, brightness_confirmations, self.brightness_confirm_samples,
+                            expected_band,
                         )
                         next_report_at = now + 0.125
 
-                if not (distance_triggered or brightness_triggered):
+                if trigger_mode == "light" and median_height < window_low:
+                    self._run_emergency_actions(
+                        "repere {} non confirme (mode {}, mediane {} cm)".format(
+                            phase + 1, trigger_mode, median_height),
+                        recent_samples)
+                    return False
+
+                dual_fallback = (trigger_mode == "dual" and distance_triggered
+                                 and median_height < window_low)
+                if trigger_mode == "dual":
+                    phase_triggered = distance_triggered and (brightness_triggered or dual_fallback)
+                else:
+                    phase_triggered = distance_triggered or brightness_triggered
+                if not phase_triggered:
                     continue
 
-                if distance_triggered and brightness_triggered:
+                if dual_fallback:
+                    source = "secours ultrasons : validation optique absente"
+                elif distance_triggered and brightness_triggered:
                     source = "ultrasons et luminosite"
                 elif distance_triggered:
                     source = "ultrasons uniquement"
                 else:
                     source = "luminosite uniquement"
                 print("Declenchement du repere {} : {}".format(phase + 1, source))
+                if transition_reporter is not None:
+                    transition_reporter(phase + 1, source, median_height - distance_threshold, optical_margin)
 
                 if phase == self.BEFORE_RELEASE:
-                    self._run_start_actions()
+                    if should_stop is None:
+                        self._run_start_actions()
+                    elif self._run_start_actions(should_stop) is False:
+                        return False
                     phase = self.DURING_RELEASE
                 elif phase == self.DURING_RELEASE:
-                    self._run_end_actions()
+                    if should_stop is None:
+                        self._run_end_actions()
+                    elif self._run_end_actions(should_stop) is False:
+                        return False
                     phase = self.AFTER_RELEASE
                 else:
                     self._run_stop_actions()
@@ -348,6 +523,7 @@ class Intelligence:
                 # Effacer uniquement la référence optique entre repères.
                 brightness_history.clear()
                 brightness_reference = None
+                first_band_confirmed = False
                 brightness_confirmations = 0
                 consecutive_invalid = 0
                 # Conserver distance_history et last_median_height : des lectures

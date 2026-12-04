@@ -9,6 +9,7 @@ R.A.L.F. descend le long d’un câble incliné. Trois repères matérialisent l
 
 | Étape | Repère | Trappe | Commande moteur |
 |---|---|---|---|
+| Armement après validation du départ | Jusqu’à la hauteur de fin d’armement | Fermée | `MOTOR_POWER_ARMING` |
 | Approche et calibration | Avant le 1er repère | Fermée | `MOTOR_POWER_BEFORE_RELEASE` |
 | Début du largage | 1er repère | Ouverture | `MOTOR_POWER_DURING_RELEASE` |
 | Fin du largage | 2e repère | Fermeture | `MOTOR_POWER_AFTER_RELEASE` |
@@ -16,15 +17,33 @@ R.A.L.F. descend le long d’un câble incliné. Trois repères matérialisent l
 
 Au deuxième repère, le robot ferme la trappe et poursuit sa descente jusqu’au troisième repère ou à la hauteur d’arrêt programmée.
 
-Aux deux premiers repères, le programme cherche une baisse de luminosité. Au troisième, `CONTRAST_OR_DISTANCE` accepte une hausse ou une baisse près de la cible. `DISTANCE_ONLY` utilise uniquement la hauteur pour l’arrêt. Le capteur mesure la luminosité et le programme traite ces variations sans exiger la succession des deux bandes. Le fonctionnement optique doit être validé sur le scotch réel.
+La détection optique confirme les deux bandes selon `TAPE_ORDER`. Le tableau de bord permet de choisir **blanc puis noir** (réglage livré), **noir puis blanc** ou le contraste simple historique. Le blanc doit dépasser la hausse relative réglée et le noir la baisse relative réglée. La source est réglable séparément pour les trois repères.
 
 ### Mode développement
 
-Au repos, maintiens le bouton de démarrage environ 2 s pour basculer entre développement et production. La bascule se produit dès que le délai est atteint. Relâche ensuite le bouton avant un nouvel appui. La durée se règle avec `DEVELOPMENT_MODE_HOLD_S`. La LED d’attente est cyan en développement et bleue en production. Le buzzer joue `BT_CONNECTED` en entrant en développement et `BT_DISCONNECTED` en revenant en production. Un appui court lance la mission au relâchement.
+Au repos, maintiens le bouton de démarrage environ 2 s pour basculer entre développement et production. La bascule se produit dès que le délai est atteint. Relâche ensuite le bouton avant un nouvel appui. La durée se règle avec `DEVELOPMENT_MODE_HOLD_S`. La LED d’attente est cyan en développement et bleue en production. Le buzzer joue `BT_CONNECTED` en entrant en développement et `BT_DISCONNECTED` en revenant en production. Un appui court demande le départ au relâchement. Le moteur attend trois mesures ultrasoniques cohérentes au-dessus de la fenêtre du premier repère. Si elles ne sont pas confirmées sous `START_VALIDATION_TIMEOUT_S` (1 s), le robot revient en attente.
 
-En développement, le port série affiche la luminosité et la hauteur pendant la mission jusqu’à huit fois par seconde, à partir des lectures déjà utilisées par le robot. Chaque ligne donne le repère en cours, la hauteur brute et sa médiane sur trois lectures, le seuil de secours, leur écart, la fenêtre optique, la luminosité de référence et la marge par rapport au seuil optique. Une marge optique positive indique que le contraste est suffisant. La fenêtre et le nombre de confirmations restent nécessaires. Les couleurs de phase et le rouge d’erreur restent prioritaires. À la fin d’une mission réussie, le mode sélectionné reste actif.
+En développement, le port série affiche la luminosité et la hauteur pendant la mission jusqu’à huit fois par seconde, à partir des lectures déjà utilisées par le robot. Chaque ligne donne le repère en cours, la hauteur du câble et sa médiane sur trois lectures, le seuil de secours, leur écart, la fenêtre optique, la luminosité de référence et la marge par rapport au seuil optique. Une marge optique positive indique que le contraste est suffisant. La fenêtre et le nombre de confirmations restent nécessaires. Les couleurs de phase et le rouge d’erreur restent prioritaires. À la fin d’une mission réussie, le mode sélectionné reste actif.
 
 Lors de chaque transition de mission, le port série indique si le seuil ultrasonique, la luminosité ou les deux ont déclenché l’action.
+
+### Télémétrie et commandes UART
+
+Voir la [documentation de la télémétrie](docs/telemtrie.md) pour le câblage, les trames UART et les exports.
+
+En développement, le Pico envoie des trames JSON avec la hauteur, la luminosité, la phase et l’état de la trappe, au plus cinq fois par seconde. Relier GP0 (TX) à ESP RX44, GP1 (RX) à ESP TX43 et les masses. La liaison fonctionne à 115200 bauds et les broches sont réglables dans `settings.toml`.
+
+Le Pico publie son état de liaison environ une fois par seconde dans les deux modes. Le tableau de bord peut ainsi détecter le Pico en production avant de demander le passage en développement. Le Pico écoute aussi en production. Le dossier `telemtry_esp32/` se compile séparément avec PlatformIO et reste sur le PC pendant une migration du Pico. Une trame JSON par ligne (1 024 octets maximum pour une commande) avec `type: "command"`, un `id` unique et une `action` permet de demander `start`, `mode` (champ `mode` à `dev` ou `prod`) ou `stop`. La réponse `ack` reprend l’identifiant et indique si la commande a été acceptée. Une mission active bloque le changement de mode. Un arrêt distant coupe le moteur, ferme la trappe et verrouille les départs jusqu’à un appui physique de deux secondes. L’interface indique en haut si les mesures sont actualisées en DEV ou en pause en PROD. `code_demo.py` permet de tester le dialogue avec des états fictifs.
+
+Au repos, le tableau de bord peut commander la trappe. Le bouton utilise `TRAPDOOR_OPEN_ANGLE`. Le curseur affiche 0–90° et transmet l’angle du servo après ajout de 90°. Pendant le glissement, le tableau de bord conserve la dernière consigne en attendant la confirmation précédente. Le Pico refuse la commande pendant une mission ou un arrêt d’urgence et ferme la trappe avant le départ.
+
+Sous le résumé, le formulaire des paramètres de mission permet de régler les hauteurs d’ouverture, de fermeture et d’arrêt et les trois puissances PWM. Le Pico charge les valeurs affichées via la trame d’état et valide le lot au repos. Chaque repère peut utiliser les ultrasons, la luminosité ou les deux. Avec « Les deux (premier seuil) », le premier seuil confirmé déclenche la phase. « Validation des deux » exige que les ultrasons et la luminosité confirment le repère au même tour. Si le robot descend sous la fenêtre sans validation optique, la médiane doit aussi avoir atteint le seuil ultrasonique de la phase pour que le secours déclenche l’action. La télémétrie indique alors « secours ultrasons : validation optique absente ». En luminosité seule, dépasser la fenêtre optique sans confirmation provoque un arrêt de sécurité. Les fenêtres, les seuils et le nombre de confirmations se règlent depuis le formulaire. Le tableau de bord affiche la cause de chaque transition dans les deux modes et les deltas de mesure en développement. Le journal et son export TXT reprennent les mêmes seuils, deltas et confirmations pour chaque trame de diagnostic. Les modifications restent en mémoire jusqu’au redémarrage du Pico. Pour rendre une valeur permanente, modifier `settings.toml`.
+
+### Armement et enregistrement des missions
+
+Par défaut, `ARMING_END_OFFSET_CM = 0`. Dès que trois mesures valides et cohérentes confirment que le robot est au-dessus de la fenêtre du premier repère, il passe en approche avec `MOTOR_POWER_BEFORE_RELEASE`. Un décalage positif réactive la descente à `MOTOR_POWER_ARMING` jusqu’à la hauteur du premier repère augmentée de ce décalage. Le formulaire permet de régler ces deux valeurs et le délai de validation initial.
+
+L’ESP enregistre jusqu’à 2 048 lignes pour la dernière mission, en DEV comme en PROD. Après la fin, le bouton de téléchargement fournit un TSV avec les mesures, les transitions, le résultat et une copie des paramètres au départ. L’enregistrement est en mémoire vive et est remplacé au départ de la mission suivante. Le nombre de lignes excédentaires figure dans l’export.
 
 ## Installation
 
@@ -33,14 +52,14 @@ Lors de chaque transition de mission, le port série indique si le seuil ultraso
 3. Copier les bibliothèques de `lib/`, notamment `wumons`, `wumons_i2c`, `adafruit_motor`, ainsi que les dépendances Adafruit nécessaires (`adafruit_bus_device`, `adafruit_pixelbuf`, etc.).
 4. Modifier les hauteurs, les trois puissances moteur et les paramètres optiques dans `settings.toml`, puis démarrer avec le bouton connecté sur GP28.
 
-Sous Windows, `migration.bat` copie les fichiers vers `D:\`. Le script vérifie que le lecteur est accessible. Les bibliothèques de `lib/` sont à copier lors de l’installation initiale.
+Sous Windows, `migration.bat` copie les fichiers vers `D:\`. Le script vérifie que le lecteur est accessible et que les fichiers sources sont disponibles. La copie inclut code_demo.py pour les essais UART sur banc. Les bibliothèques de `lib/` sont à copier lors de l’installation initiale.
 
 ### Brochage
 
 | Élément | Connexion |
 |---|---|
 | Moteur CC (`MOTOR_PORT = "M2"`) | GP10, GP11 |
-| Servo trappe (`TRAPDOOR_GP`) | GP1 |
+| Servo trappe (`TRAPDOOR_GP`) | GP3 |
 | Bouton de départ (`START_BUTTON_GP`) | GP28 |
 | Luminosité analogique (`BRIGHTNESS_SENSOR_GP`) | GP26 |
 | URM09 en I²C | GP17 (SCL), GP16 (SDA), adresse `0x11` |
@@ -53,9 +72,10 @@ Les autres ports moteur sont M1 (GP20/GP21), M3 (GP14/GP15) et M4 (GP12/GP13).
 
 Au démarrage, le signal PWM de la trappe reste à zéro jusqu’à la première commande de fermeture à 90°.
 
-### Les trois puissances indépendantes
+### Les puissances indépendantes
 
 ```toml
+MOTOR_POWER_ARMING = 40
 MOTOR_POWER_BEFORE_RELEASE = 100
 MOTOR_POWER_DURING_RELEASE = 100
 MOTOR_POWER_AFTER_RELEASE = 100
@@ -65,6 +85,8 @@ Les valeurs autorisées sont **strictement supérieures à 0 et inférieures ou 
 
 ### Positions et détection
 
+Les hauteurs saisies sont celles du câble au-dessus du sol. Le capteur est placé `SENSOR_BELOW_CABLE_CM` plus bas (16 cm dans la configuration livrée). Le Pico ajoute ce décalage à chaque lecture valide avant le filtrage, au repos comme en mission. Par exemple, une lecture de 164 cm devient une hauteur de câble de 180 cm. La console, le tableau de bord et le TSV utilisent cette même référence. Le décalage est réglable depuis l’ESP et les cibles saisies gardent leur valeur.
+
 | Réglage | Valeur livrée | Rôle |
 |---|---:|---|
 | `START_PROPAGATION_HEIGHT` | 80 cm | Premier scotch, ouverture |
@@ -72,7 +94,8 @@ Les valeurs autorisées sont **strictement supérieures à 0 et inférieures ou 
 | `STOP_PROPAGATION_HEIGHT` | 30 cm | Troisième repère et hauteur d'arrêt |
 | `SECURITY_LEEWAY` | 1 cm | Secours ultrasonique sous les deux premiers repères |
 | `BRIGHTNESS_DROP_DETECTION` | 30 % | Baisse lumineuse requise aux deux premiers repères |
-| `STOP_DETECTION_MODE` | `"CONTRAST_OR_DISTANCE"` | Contraste ou distance, ou `"DISTANCE_ONLY"` |
+| `START_TRIGGER_MODE`, `END_TRIGGER_MODE`, `STOP_TRIGGER_MODE` | `"both"` | Source de chaque repère, `distance`, `light` ou `both` |
+| `STOP_DETECTION_MODE` | `"CONTRAST_OR_DISTANCE"` | Réglage historique utilisé si `STOP_TRIGGER_MODE` est absent |
 | `STOP_BRIGHTNESS_CHANGE_PERCENT` | 20 % | Variation lumineuse relative du troisième repère |
 | `DISTANCE_SAMPLES` | 3 | Médiane ultrasonique, taille imposée par l'algorithme |
 | `MAX_INVALID_READINGS` | 8 | Nombre de rejets successifs avant arrêt |
@@ -107,7 +130,7 @@ Sous Windows, si `python` ne fonctionne pas :
 py -m unittest discover -s tests -v
 ```
 
-La suite compte 28 tests et signale quatre échecs d’assertion et trois erreurs. Voir [le diagnostic des tests](docs/intelligence.md#5-tester-sans-le-robot).
+La suite compte 46 tests et signale quatre échecs d’assertion et trois erreurs. Voir [le diagnostic des tests](docs/intelligence.md#5-tester-sans-le-robot).
 
 ## Simulations à trois repères
 

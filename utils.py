@@ -55,12 +55,23 @@ def stop():
 """
 
 
-def set_trapdoor_position(degrees: int) -> bool:
+def set_trapdoor_position(degrees: int, should_stop=None, *, settle=True) -> bool:
     if not 90 <= degrees <= 180:
         return False
     print(f"Setting trapdoor position to {degrees} degrees")
     trapdoor.set_angle(degrees)
-    time.sleep(0.5)
+    if not settle:
+        return True
+    if should_stop is None:
+        time.sleep(0.5)
+    else:
+        deadline = time.monotonic() + 0.5
+        while not should_stop():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return True
+            time.sleep(min(remaining, 0.02))
+        return False
     return True
 
 

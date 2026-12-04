@@ -8,6 +8,7 @@ Les LED affichent du jaune au départ, du violet après l’ouverture réussie d
 
 | Phase interne | Événement attendu | Trappe | Moteur |
 |---|---|---|---|
+| `ARMING` | Position validée, jusqu’au seuil de fin d’armement | Fermée | `MOTOR_POWER_ARMING` |
 | `BEFORE_RELEASE` | Recherche du 1er repère | Fermée | `MOTOR_POWER_BEFORE_RELEASE` |
 | `DURING_RELEASE` | 1er détecté, recherche du 2e repère | Ouverte | `MOTOR_POWER_DURING_RELEASE` |
 | `AFTER_RELEASE` | 2e détecté, recherche du 3e repère | Fermée | `MOTOR_POWER_AFTER_RELEASE` |
@@ -32,7 +33,19 @@ flowchart TD
     F -. Incident / dépassement de durée .-> S
 ```
 
+La liaison UART est interrogée au repos, pendant la boucle de mission et pendant la pause de stabilisation de la trappe. Le démarrage distant est mis en attente pour garder le traitement des messages disponible pendant la mission. Le freinage dépend toujours du matériel, et la prise en compte d’une commande dépend du retour des lectures bloquantes. La télémétrie UART se limite à cinq trames par seconde en mode développement. Une commande UART est limitee a 1 024 octets par ligne. Une trame `status` sans mesures signale l’état de la liaison une fois par seconde dans les deux modes. Un arrêt distant verrouille le départ jusqu’à un appui physique continu de la durée `ERROR_RESET_HOLD_S`. Le moteur reste arrêté pendant le réarmement.
+
+Au repos, le tableau de bord peut commander la trappe. Le bouton utilise `TRAPDOOR_OPEN_ANGLE`. Le curseur affiche 0–90° et transmet l’angle du servo après ajout de 90°. Pendant le glissement, le tableau de bord conserve la dernière consigne en attendant la confirmation précédente. Le Pico refuse la commande pendant une mission ou un arrêt d’urgence et ferme la trappe avant le départ.
+
+Sous le résumé, le formulaire des paramètres de mission permet de régler les hauteurs d’ouverture, de fermeture et d’arrêt et les trois puissances PWM. Le Pico charge les valeurs affichées via la trame d’état et valide le lot au repos. Chaque repère peut utiliser les ultrasons, la luminosité ou les deux. Avec « Les deux (premier seuil) », le premier seuil confirmé déclenche la phase. « Validation des deux » exige que les ultrasons et la luminosité confirment le repère au même tour. Si le robot descend sous la fenêtre sans validation optique, la médiane doit aussi avoir atteint le seuil ultrasonique de la phase pour que le secours déclenche l’action. La télémétrie indique alors « secours ultrasons : validation optique absente ». En luminosité seule, dépasser la fenêtre optique sans confirmation provoque un arrêt de sécurité. Les fenêtres, les seuils et le nombre de confirmations se règlent depuis le formulaire. Le tableau de bord affiche la cause de chaque transition dans les deux modes et les deltas de mesure en développement. Les modifications restent en mémoire jusqu’au redémarrage du Pico. Pour rendre une valeur permanente, modifier `settings.toml`.
+
+Avec `ARMING_END_OFFSET_CM = 0` par défaut, le robot applique la puissance d’approche dès la confirmation de la hauteur à l’arrêt. Un décalage positif permet d’utiliser la puissance d’armement jusqu’à la hauteur cible de début augmentée de ce décalage. Au départ confirmé, le Pico communique une copie des réglages à l’ESP, qui conserve les mesures et les transitions de la dernière mission en mémoire vive.
+
 ## 2. Détection des repères
+
+Les hauteurs saisies sont celles du câble au-dessus du sol. Le capteur est placé `SENSOR_BELOW_CABLE_CM` plus bas (16 cm dans la configuration livrée). Le Pico ajoute ce décalage à chaque lecture valide avant le filtrage, au repos comme en mission. Par exemple, une lecture de 164 cm devient une hauteur de câble de 180 cm. La console, le tableau de bord et le TSV utilisent cette même référence. Le décalage est réglable depuis l’ESP et les cibles saisies gardent leur valeur.
+
+Avant de commander le moteur, le Pico exige trois mesures ultrasoniques valides et consécutives au-dessus du bord supérieur de la fenêtre du premier repère. Les mesures sont espacées d’au moins 50 ms et respectent le seuil de cohérence entre lectures. Une mesure basse ou invalide remet cette confirmation à zéro. À l’expiration de `START_VALIDATION_TIMEOUT_S`, le départ est refusé sans LED rouge et nécessite une nouvelle demande.
 
 **Ultrasons :** lecture de la distance au sol avec le DFRobot URM09, trois mesures par médiane, vérification de cohérence avec la dernière médiane acceptée. Les mesures `None`, négatives et supérieures à 320 cm sont rejetées. Au bout de `MAX_INVALID_READINGS` rejets consécutifs, le programme s'arrête.
 
@@ -47,9 +60,9 @@ allowed_change = min(
 
 Le plafond évite une tolérance illimitée après plusieurs erreurs, sans garantir à lui seul une précision absolue. `MAX_MEDIAN_JUMP_CM` devra être confronté au déplacement réel entre lectures.
 
-Pour chaque phase, le robot collecte des lectures lumineuses en amont et fige leur moyenne lorsque la zone de calibration se termine, si `MIN_BRIGHTNESS_SAMPLES` est atteint. La détection optique s’effectue dans la fenêtre `±BRIGHTNESS_DETECTION_WINDOW` autour des deux premières cibles et `±STOP_BRIGHTNESS_DETECTION_WINDOW` autour de la dernière. La calibration du dernier repère cesse au plus tard à l’entrée dans sa fenêtre, à 32 cm avec les réglages actuels. Le secours ultrasonique reste à 30 cm. Aux deux premiers repères, elle exige une baisse relative d’au moins `BRIGHTNESS_DROP_DETECTION`. Au troisième, `CONTRAST_OR_DISTANCE` exige une variation relative d’au moins `STOP_BRIGHTNESS_CHANGE_PERCENT`, à la hausse ou à la baisse. Le code confirme un contraste sans vérifier la succession blanc puis noir. Chaque contraste doit durer `BRIGHTNESS_CONFIRM_SAMPLES` lectures traitées consécutives. Une lecture hors seuil, une sortie de fenêtre ou un rejet ultrasonique remet le compteur à zéro. Le filtre de distance conserve sa continuité entre les phases.
+Pour chaque phase, le robot collecte des lectures lumineuses en amont et fige leur moyenne lorsque la zone de calibration se termine, si `MIN_BRIGHTNESS_SAMPLES` est atteint. La détection optique s’effectue dans la fenêtre `±BRIGHTNESS_DETECTION_WINDOW` autour des deux premières cibles et `±STOP_BRIGHTNESS_DETECTION_WINDOW` autour de la dernière. La calibration du dernier repère cesse au plus tard à l’entrée dans sa fenêtre, à 32 cm avec les réglages actuels. Le secours ultrasonique reste à 30 cm. Avec `TAPE_ORDER` à `white_black` ou `black_white`, le Pico confirme chaque bande dans l’ordre choisi. Les seuils de hausse du blanc et de baisse du noir sont relatifs à la référence du câble. Il faut `BRIGHTNESS_CONFIRM_SAMPLES` lectures consécutives par bande. Une lecture qui ne remplit pas le seuil remet son compteur à zéro. Un rejet ultrasonique ou une sortie de fenêtre efface la séquence. Le mode historique `contrast` conserve le seuil de baisse aux deux premiers repères et le contraste absolu au dernier. Le filtre de distance conserve sa continuité entre les phases.
 
-Les secours pour l’ouverture et la fermeture se déclenchent à la hauteur cible moins `SECURITY_LEEWAY`. Pour l’arrêt, le secours se déclenche dès que la médiane atteint `STOP_PROPAGATION_HEIGHT`. Le mode `DISTANCE_ONLY` désactive la détection optique du troisième repère.
+Les secours pour l’ouverture et la fermeture se déclenchent à la hauteur cible moins `SECURITY_LEEWAY`. Pour l’arrêt, le secours se déclenche dès que la médiane atteint `STOP_PROPAGATION_HEIGHT`. Le réglage historique `DISTANCE_ONLY` désactive la détection optique du troisième repère quand `STOP_TRIGGER_MODE` est absent.
 
 La largeur des rubans se mesure le long du câble. La fenêtre optique s’exprime en hauteur ultrasonique. Le nombre de lectures disponibles sur un repère dépend de sa largeur, de la pente, de la vitesse et de la cadence des capteurs.
 
@@ -77,7 +90,7 @@ La trappe se ferme à 90° et s’ouvre à 135° par défaut. Le pilote de la tr
 - Vérification des capteurs, des puissances, de l’ouverture de la trappe (de 90° à 180°, bornes incluses) et des seuils avant le lancement.
 - Intervalle de lecture demandé : `SENSOR_READ_INTERVAL_S = 0.005` s. La fréquence réelle dépend aussi de l'exécution et des accès I²C.
 - Durée maximale de 300 s avec le TOML livré et de 120 s si la clé est absente.
-- `run_intelligence()` retourne `True` en fin normale, `False` après arrêt de sécurité.
+- `run_intelligence()` retourne `True` en fin normale, `False` après arrêt de sécurité et `None` si la hauteur de départ reste non confirmée.
 - La commande de trappe attend 0,5 s avant le changement de puissance aux deux premiers repères. À l’arrivée, le moteur s’arrête avant la mélodie. En urgence, le moteur s’arrête avant la tentative de fermeture et la signalisation.
 - Un `finally` arrête le moteur et tente de fermer la trappe, y compris sur exception.
 - Après un arrêt d’urgence, la réinitialisation commence dès qu’un nouvel appui continu atteint le seuil de 2 s. Une pression distincte démarre la mission. Le port série affiche jusqu’à trois couples hauteur brute et luminosité. Pour un saut incohérent, il affiche aussi `100 × (médiane rejetée − dernière médiane valide) / dernière médiane valide`, lorsque la référence est non nulle.
@@ -96,6 +109,6 @@ Depuis la racine du dépôt, avec **Python 3.11 ou supérieur** :
 python -m unittest discover -s tests -v
 ```
 
-La suite compte 28 tests. Les tests de réarmement, de bascule des modes, de diagnostic série et de fenêtre optique d’arrêt passent. Quatre assertions héritées attendent une séquence blanc-noir au troisième repère, alors que le code accepte un contraste dans les deux sens. Une erreur de test concerne l’attribut `_driver`, absent du pilote servo actuel. Les deux autres erreurs viennent de la collecte des hauteurs d’action dans le simulateur.
+La suite compte 46 tests. Les tests de réarmement, de bascule des modes, de diagnostic série et de fenêtre optique d’arrêt passent. Quatre assertions héritées attendent une séquence blanc-noir au troisième repère, alors que le code accepte un contraste dans les deux sens. Une erreur de test concerne l’attribut `_driver`, absent du pilote servo actuel. Les deux autres erreurs viennent de la collecte des hauteurs d’action dans le simulateur.
 
 Pour l'installation et l'ensemble des paramètres, voir [README.md](../README.md). Les résultats des campagnes à deux et trois repères sont conservés dans [simulations.md](simulations.md).

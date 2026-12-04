@@ -59,7 +59,7 @@ class SettingsTests(unittest.TestCase):
         self.assertIs(settings["brightness_sensor"].pin, getattr(board, f"GP{values['BRIGHTNESS_SENSOR_GP']}"))
 
         board, settings = self.initialize_peripherals({})
-        self.assertIs(settings["trapdoor"].pin, board.GP1)
+        self.assertIs(settings["trapdoor"].pin, board.GP3)
         self.assertIs(settings["start_button"].pin, board.GP28)
         self.assertIs(settings["brightness_sensor"].pin, board.GP26)
 

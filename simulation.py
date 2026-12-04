@@ -94,7 +94,8 @@ class FakeDistance:
         if e.rng.random() < e.sim.height_no_echo_rate:
             e.no_echo += 1
             return -1
-        value = e.height + e.rng.gauss(0.0, e.sim.height_noise_cm)
+        value = (e.height - getattr(e.cfg, "SENSOR_BELOW_CABLE_CM", 0)
+                 + e.rng.gauss(0.0, e.sim.height_noise_cm))
         if e.rng.random() < e.sim.height_false_rate:
             e.distance_outliers += 1
             value += e.rng.choice((-12.0, -8.0, 8.0, 12.0))
@@ -241,7 +242,9 @@ class Simulator:
         if not success:
             stop_height = None
         status = "OK" if success else "EMERGENCY"
-        if not success and not any(k == "error_leds" for k, *_ in env.events):
+        if success is None:
+            status = "REFUSED"
+        elif not success and not any(k == "error_leds" for k, *_ in env.events):
             status = "FAILED"
         target = (self.settings.START_PROPAGATION_HEIGHT,
                   self.settings.END_PROPAGATION_HEIGHT,
@@ -315,6 +318,7 @@ def summarize(rows, config):
         "count": count,
         "completed": len(good),
         "emergencies": sum(r["status"] == "EMERGENCY" for r in rows),
+        "start_refusals": sum(r["status"] == "REFUSED" for r in rows),
         "finished_percent": round(len(good) * 100 / count, 4),
         "all_three_within_1cm": sum(within(r, 1) for r in good),
         "all_three_within_2cm": sum(within(r, 2) for r in good),
@@ -383,6 +387,7 @@ def main(argv=None):
     print("\n=== R.A.L.F. : {} descentes / profil {} ===".format(args.count, args.profile))
     print("Mission terminée : {} / {} ({} %)".format(summary["completed"], args.count, summary["finished_percent"]))
     print("Arrêts d'urgence : {}".format(summary["emergencies"]))
+    print("Departs refuses : {}".format(summary["start_refusals"]))
     print("Trois repères à ±1 cm : {} ({} %)".format(summary["all_three_within_1cm"], summary["all_three_within_1cm_percent"]))
     print("Trois repères à ±2 cm : {} ({} %)".format(summary["all_three_within_2cm"], summary["all_three_within_2cm_percent"]))
     if summary["all_three_on_marker"] is None:
