@@ -65,14 +65,6 @@ TRAPDOOR_GP = _configured_pin("TRAPDOOR_GP", 3)
 START_BUTTON_GP = _configured_pin("START_BUTTON_GP", 28)
 BRIGHTNESS_SENSOR = _configured_pin("BRIGHTNESS_SENSOR_GP", 26)
 
-def telemetry_pins():
-    tx = _configured_pin("TELEMETRY_TX_GP", 0)
-    rx = _configured_pin("TELEMETRY_RX_GP", 1)
-    if TRAPDOOR_GP in (tx, rx):
-        raise ValueError("TELEMETRY_TX_GP/TELEMETRY_RX_GP en conflit avec TRAPDOOR_GP")
-    return tx, rx
-
-
 MOTOR_PORT = supervisor.get_setting("MOTOR_PORT", "M2")
 _MOTOR_PINS = {
     "M1": (wumons.board.GP20, wumons.board.GP21),

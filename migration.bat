@@ -13,7 +13,7 @@ if /i "%~dp0"=="%destination%" (
     exit /b 1
 )
 
-set "files=code.py intelligence.py telemetry.py settings.py settings.toml utils.py servo.py available_musics.py simulation.py"
+set "files=code.py intelligence.py settings.py settings.toml utils.py servo.py available_musics.py simulation.py"
 for %%F in (%files%) do (
     if not exist "%~dp0%%F" (
         echo Fichier source manquant : %%F

@@ -23,16 +23,6 @@ from utils import (
 
 
 class Intelligence:
-    MISSION_SETTINGS = (
-        "start_propagation_height", "end_propagation_height", "stop_propagation_height",
-        "motor_power_before_release", "motor_power_during_release", "motor_power_after_release",
-        "start_trigger_mode", "end_trigger_mode", "stop_trigger_mode",
-        "security_leeway", "brightness_detection_window", "stop_brightness_detection_window",
-        "brightness_drop_detection", "stop_brightness_change_percent", "brightness_confirm_samples",
-        "motor_power_arming", "arming_end_offset_cm", "start_validation_timeout_s",
-        "tape_order", "brightness_rise_detection", "sensor_below_cable_cm",
-    )
-
     BEFORE_RELEASE = 0
     DURING_RELEASE = 1
     AFTER_RELEASE = 2
@@ -81,31 +71,6 @@ class Intelligence:
         error = self._configuration_error()
         if error is not None:
             raise ValueError("Configuration invalide - " + error)
-
-    def mission_settings(self):
-        return {key: getattr(self, key) for key in self.MISSION_SETTINGS}
-
-    def update_mission_settings(self, values):
-        """Applique les six reglages ensemble, ou conserve les precedents."""
-        if not isinstance(values, dict) or set(values) != set(self.MISSION_SETTINGS):
-            return "Reglages de mission incomplets ou inconnus"
-        for key in self.MISSION_SETTINGS[3:6] + ("motor_power_arming",):
-            if not self._number_in_range(values[key], 1, 100):
-                return "{} : puissance attendue entre 1 et 100 %".format(key.upper())
-        previous = self.mission_settings()
-        error = None
-        try:
-            for key, value in values.items():
-                setattr(self, key, value)
-            error = self._configuration_error()
-        except Exception:
-            error = "Validation des reglages impossible"
-            raise
-        finally:
-            if error is not None:
-                for key, value in previous.items():
-                    setattr(self, key, value)
-        return error
 
     @staticmethod
     def _number_in_range(value, minimum, maximum, min_inclusive=True):
@@ -228,28 +193,16 @@ class Intelligence:
     def _read_brightness(self):
         return self.brightness_sensor.get_value() * 100 / 65535
 
-    def _run_start_actions(self, should_stop=None):
+    def _run_start_actions(self):
         print("Premier repere : ouverture de la trappe.")
-        if should_stop is None:
-            positioned = set_trapdoor_position(self.trapdoor_open_angle)
-        else:
-            positioned = set_trapdoor_position(self.trapdoor_open_angle, should_stop=should_stop)
-            if not positioned and should_stop():
-                return False
-        if not positioned:
+        if not set_trapdoor_position(self.trapdoor_open_angle):
             raise RuntimeError("Impossible d'ouvrir la trappe")
         forward(self.motor_power_during_release)
         set_mission_leds(180, 0, 255)  # Violet
 
-    def _run_end_actions(self, should_stop=None):
+    def _run_end_actions(self):
         print("Deuxieme repere : fermeture de la trappe, descente maintenue.")
-        if should_stop is None:
-            positioned = set_trapdoor_position(90)
-        else:
-            positioned = set_trapdoor_position(90, should_stop=should_stop)
-            if not positioned and should_stop():
-                return False
-        if not positioned:
+        if not set_trapdoor_position(90):
             raise RuntimeError("Impossible de fermer la trappe")
         forward(self.motor_power_after_release)
         set_mission_leds(255, 255, 255)  # Blanc
@@ -280,7 +233,7 @@ class Intelligence:
             play_music(AvailableMusics.INIT_ERROR)
             time.sleep(0.5)
 
-    def run_intelligence(self, sample_reporter=None, should_stop=None, transition_reporter=None, start_reporter=None):
+    def run_intelligence(self, sample_reporter=None):
         """Retourne True en fin de mission, False en urgence, None si le départ est refusé.
 
         Le moteur et la trappe sont remis à leur état sûr par le bloc finally,
@@ -302,8 +255,6 @@ class Intelligence:
             deadline = time.monotonic() + self.start_validation_timeout_s
             height = None
             while time.monotonic() < deadline:
-                if should_stop is not None and should_stop():
-                    return False
                 height = self.height_on_cable(self.distance_sensor.get_distance())
                 if height is None or height <= arming_height:
                     distance_history.clear()
@@ -324,16 +275,10 @@ class Intelligence:
             start_time = time.monotonic()
             next_report_at = start_time
             set_mission_leds(255, 255, 0)  # Jaune
-            if should_stop is not None and should_stop():
-                return False
             arming_end_height = self.start_propagation_height + self.arming_end_offset_cm
             arming = bool(self.arming_end_offset_cm and last_median_height > arming_end_height)
-            if start_reporter is not None:
-                start_reporter("arming" if arming else "before_release")
             forward(self.motor_power_arming if arming else self.motor_power_before_release)
             while True:
-                if should_stop is not None and should_stop():
-                    return False
                 if time.monotonic() - start_time >= self.max_run_time_s:
                     self._run_emergency_actions("duree maximale depassee", recent_samples)
                     return False
@@ -385,13 +330,8 @@ class Intelligence:
                 last_median_height = median_height
                 consecutive_invalid = 0
                 if arming and median_height <= arming_end_height:
-                    if should_stop is not None and should_stop():
-                        return False
                     arming = False
                     forward(self.motor_power_before_release)
-                    if transition_reporter is not None:
-                        transition_reporter(0, "hauteur de fin d'armement",
-                                            median_height - arming_end_height, None)
 
                 window = self.brightness_detection_window
                 if phase == self.BEFORE_RELEASE:
@@ -500,20 +440,12 @@ class Intelligence:
                 else:
                     source = "luminosite uniquement"
                 print("Declenchement du repere {} : {}".format(phase + 1, source))
-                if transition_reporter is not None:
-                    transition_reporter(phase + 1, source, median_height - distance_threshold, optical_margin)
 
                 if phase == self.BEFORE_RELEASE:
-                    if should_stop is None:
-                        self._run_start_actions()
-                    elif self._run_start_actions(should_stop) is False:
-                        return False
+                    self._run_start_actions()
                     phase = self.DURING_RELEASE
                 elif phase == self.DURING_RELEASE:
-                    if should_stop is None:
-                        self._run_end_actions()
-                    elif self._run_end_actions(should_stop) is False:
-                        return False
+                    self._run_end_actions()
                     phase = self.AFTER_RELEASE
                 else:
                     self._run_stop_actions()

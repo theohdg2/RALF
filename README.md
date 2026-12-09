@@ -17,7 +17,7 @@ R.A.L.F. descend le long d’un câble incliné. Trois repères matérialisent l
 
 Au deuxième repère, le robot ferme la trappe et poursuit sa descente jusqu’au troisième repère ou à la hauteur d’arrêt programmée.
 
-La détection optique confirme les deux bandes selon `TAPE_ORDER`. Le tableau de bord permet de choisir **blanc puis noir** (réglage livré), **noir puis blanc** ou le contraste simple historique. Le blanc doit dépasser la hausse relative réglée et le noir la baisse relative réglée. La source est réglable séparément pour les trois repères.
+La détection optique confirme les deux bandes selon `TAPE_ORDER`. Le fichier `settings.toml` permet de choisir **blanc puis noir** (réglage livré), **noir puis blanc** ou le contraste simple historique. Le blanc doit dépasser la hausse relative réglée et le noir la baisse relative réglée. Les clés `START_TRIGGER_MODE`, `END_TRIGGER_MODE` et `STOP_TRIGGER_MODE` dans `settings.toml` sélectionnent les ultrasons (`distance`), la luminosité (`light`), le premier seuil confirmé (`both`) ou la validation des deux seuils au même tour (`dual`). En mode `dual`, sous la fenêtre optique, le seuil ultrasonique déclenche le secours. En mode `light`, dépasser la fenêtre sans confirmation provoque un arrêt de sécurité.
 
 ### Mode développement
 
@@ -27,23 +27,9 @@ En développement, le port série affiche la luminosité et la hauteur pendant l
 
 Lors de chaque transition de mission, le port série indique si le seuil ultrasonique, la luminosité ou les deux ont déclenché l’action.
 
-### Télémétrie et commandes UART
+### Armement
 
-Voir la [documentation de la télémétrie](docs/telemtrie.md) pour le câblage, les trames UART et les exports.
-
-En développement, le Pico envoie des trames JSON avec la hauteur, la luminosité, la phase et l’état de la trappe, au plus cinq fois par seconde. Relier GP0 (TX) à ESP RX44, GP1 (RX) à ESP TX43 et les masses. La liaison fonctionne à 115200 bauds et les broches sont réglables dans `settings.toml`.
-
-Le Pico publie son état de liaison environ une fois par seconde dans les deux modes. Le tableau de bord peut ainsi détecter le Pico en production avant de demander le passage en développement. Le Pico écoute aussi en production. Le dossier `telemtry_esp32/` se compile séparément avec PlatformIO et reste sur le PC pendant une migration du Pico. Une trame JSON par ligne (1 024 octets maximum pour une commande) avec `type: "command"`, un `id` unique et une `action` permet de demander `start`, `mode` (champ `mode` à `dev` ou `prod`) ou `stop`. La réponse `ack` reprend l’identifiant et indique si la commande a été acceptée. Une mission active bloque le changement de mode. Un arrêt distant coupe le moteur, ferme la trappe et verrouille les départs jusqu’à un appui physique de deux secondes. L’interface indique en haut si les mesures sont actualisées en DEV ou en pause en PROD. `code_demo.py` permet de tester le dialogue avec des états fictifs.
-
-Au repos, le tableau de bord peut commander la trappe. Le bouton utilise `TRAPDOOR_OPEN_ANGLE`. Le curseur affiche 0–90° et transmet l’angle du servo après ajout de 90°. Pendant le glissement, le tableau de bord conserve la dernière consigne en attendant la confirmation précédente. Le Pico refuse la commande pendant une mission ou un arrêt d’urgence et ferme la trappe avant le départ.
-
-Sous le résumé, le formulaire des paramètres de mission permet de régler les hauteurs d’ouverture, de fermeture et d’arrêt et les trois puissances PWM. Le Pico charge les valeurs affichées via la trame d’état et valide le lot au repos. Chaque repère peut utiliser les ultrasons, la luminosité ou les deux. Avec « Les deux (premier seuil) », le premier seuil confirmé déclenche la phase. « Validation des deux » exige que les ultrasons et la luminosité confirment le repère au même tour. Si le robot descend sous la fenêtre sans validation optique, la médiane doit aussi avoir atteint le seuil ultrasonique de la phase pour que le secours déclenche l’action. La télémétrie indique alors « secours ultrasons : validation optique absente ». En luminosité seule, dépasser la fenêtre optique sans confirmation provoque un arrêt de sécurité. Les fenêtres, les seuils et le nombre de confirmations se règlent depuis le formulaire. Le tableau de bord affiche la cause de chaque transition dans les deux modes et les deltas de mesure en développement. Le journal et son export TXT reprennent les mêmes seuils, deltas et confirmations pour chaque trame de diagnostic. Les modifications restent en mémoire jusqu’au redémarrage du Pico. Pour rendre une valeur permanente, modifier `settings.toml`.
-
-### Armement et enregistrement des missions
-
-Par défaut, `ARMING_END_OFFSET_CM = 0`. Dès que trois mesures valides et cohérentes confirment que le robot est au-dessus de la fenêtre du premier repère, il passe en approche avec `MOTOR_POWER_BEFORE_RELEASE`. Un décalage positif réactive la descente à `MOTOR_POWER_ARMING` jusqu’à la hauteur du premier repère augmentée de ce décalage. Le formulaire permet de régler ces deux valeurs et le délai de validation initial.
-
-L’ESP enregistre jusqu’à 2 048 lignes pour la dernière mission, en DEV comme en PROD. Après la fin, le bouton de téléchargement fournit un TSV avec les mesures, les transitions, le résultat et une copie des paramètres au départ. L’enregistrement est en mémoire vive et est remplacé au départ de la mission suivante. Le nombre de lignes excédentaires figure dans l’export.
+Par défaut, `ARMING_END_OFFSET_CM = 0`. Dès que trois mesures valides et cohérentes confirment que le robot est au-dessus de la fenêtre du premier repère, il passe en approche avec `MOTOR_POWER_BEFORE_RELEASE`. Un décalage positif utilise `MOTOR_POWER_ARMING` jusqu’à la hauteur du premier repère augmentée de ce décalage.
 
 ## Installation
 
@@ -52,7 +38,7 @@ L’ESP enregistre jusqu’à 2 048 lignes pour la dernière mission, en DEV com
 3. Copier les bibliothèques de `lib/`, notamment `wumons`, `wumons_i2c`, `adafruit_motor`, ainsi que les dépendances Adafruit nécessaires (`adafruit_bus_device`, `adafruit_pixelbuf`, etc.).
 4. Modifier les hauteurs, les trois puissances moteur et les paramètres optiques dans `settings.toml`, puis démarrer avec le bouton connecté sur GP28.
 
-Sous Windows, `migration.bat` copie les fichiers vers `D:\`. Le script vérifie que le lecteur est accessible et que les fichiers sources sont disponibles. La copie inclut code_demo.py pour les essais UART sur banc. Les bibliothèques de `lib/` sont à copier lors de l’installation initiale.
+Sous Windows, `migration.bat` copie les fichiers vers `D:\`. Le script vérifie que le lecteur est accessible et que les fichiers sources sont disponibles. Les bibliothèques de `lib/` sont à copier lors de l’installation initiale.
 
 ### Brochage
 
@@ -85,7 +71,7 @@ Les valeurs autorisées sont **strictement supérieures à 0 et inférieures ou 
 
 ### Positions et détection
 
-Les hauteurs saisies sont celles du câble au-dessus du sol. Le capteur est placé `SENSOR_BELOW_CABLE_CM` plus bas (16 cm dans la configuration livrée). Le Pico ajoute ce décalage à chaque lecture valide avant le filtrage, au repos comme en mission. Par exemple, une lecture de 164 cm devient une hauteur de câble de 180 cm. La console, le tableau de bord et le TSV utilisent cette même référence. Le décalage est réglable depuis l’ESP et les cibles saisies gardent leur valeur.
+Les hauteurs saisies sont celles du câble au-dessus du sol. Le capteur est placé `SENSOR_BELOW_CABLE_CM` plus bas (16 cm dans la configuration livrée). Le Pico ajoute ce décalage à chaque lecture valide avant le filtrage, au repos comme en mission. Par exemple, une lecture de 164 cm devient une hauteur de câble de 180 cm. La console utilise cette référence. Le décalage se règle dans `settings.toml`.
 
 | Réglage | Valeur livrée | Rôle |
 |---|---:|---|
@@ -130,7 +116,7 @@ Sous Windows, si `python` ne fonctionne pas :
 py -m unittest discover -s tests -v
 ```
 
-La suite compte 46 tests et signale quatre échecs d’assertion et trois erreurs. Voir [le diagnostic des tests](docs/intelligence.md#5-tester-sans-le-robot).
+La suite compte 38 tests et signale quatre échecs d’assertion et trois erreurs. Voir [le diagnostic des tests](docs/intelligence.md#5-tester-sans-le-robot).
 
 ## Simulations à trois repères
 

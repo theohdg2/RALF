@@ -84,7 +84,7 @@ class ErrorResetTests(unittest.TestCase):
         scope["play_music"] = lambda tune: calls.append(("music", tune))
         scope["Intelligence"] = lambda *_: engine
         scope["show_ready_state"] = lambda mode: calls.append(("ready", mode))
-        scope["handle_start_action"] = lambda _, mode, _uart: calls.append(("mission", mode)) or True
+        scope["handle_start_action"] = lambda _, mode: calls.append(("mission", mode)) or True
         scope["is_button_pressed"] = lambda _: next(button_states)
         button_states = iter((True, True, True, False, True, False, True, False,
                               True, True, False, True, False))
