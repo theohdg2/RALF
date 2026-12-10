@@ -112,7 +112,10 @@ class IntelligenceTests(unittest.TestCase):
         engine, log, _, _, _ = load_module([164] * 30, overrides=overrides)
         self.assertEqual(engine.height_on_cable(164), 180)
         self.assertIsNone(engine.height_on_cable(-1))
-        self.assertIsNone(engine.run_intelligence())
+        refusals = []
+        self.assertIsNone(engine.run_intelligence(
+            start_refusal_reporter=lambda minimum, last: refusals.append((minimum, last))))
+        self.assertEqual(refusals, [(180 + engine.brightness_detection_window, 180)])
         self.assertFalse(any(action == "motor" for action, _ in log))
 
         engine, _, _, _, _ = load_module(range(174, -1, -1), overrides=overrides)

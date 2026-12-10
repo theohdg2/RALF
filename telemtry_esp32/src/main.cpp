@@ -1,13 +1,263 @@
 #include <Arduino.h>
-#include <WiFi.h>
-#include <WebServer.h>
+#include "robot_dashboard.h"
 #include <ArduinoJson.h>
 #include <esp_system.h>
 #include "page.h"
+#include <WiFi.h>
+#include <esp_wpa2.h>
+#include <esp_websocket_client.h>
+#include <time.h>
+#include <atomic>
+#include <stdarg.h>
 
+#if __has_include("relay_config.h")
+#include "relay_config.h"
+#else
+#include "relay_config.example.h"
+#endif
+
+#if __has_include("eduroam_config.h")
+#include "eduroam_config.h"
+#else
+#include "eduroam_config.example.h"
+#endif
+
+namespace {
 HardwareSerial robotUART(1);
-WebServer server(80);
 constexpr int RX_PIN = 44, TX_PIN = 43;
+std::atomic<int> wifiDisconnectReason{0};
+
+// The USB-UART bridge also listens on GPIO43. Write each line in one call
+// so diagnostics and Pico commands cannot interleave.
+void connectionLog(const char *format, ...) {
+  char line[192];
+  va_list args;
+  va_start(args, format);
+  vsnprintf(line, sizeof(line) - 2, format, args);
+  va_end(args);
+  const size_t length = strlen(line);
+  line[length] = '\r';
+  line[length + 1] = '\n';
+  robotUART.write(reinterpret_cast<const uint8_t *>(line), length + 2);
+  Serial.write(reinterpret_cast<const uint8_t *>(line), length + 2);
+}
+
+bool wifiConfigured = false;
+bool networkReady = false;
+bool wifiWaitReported = false;
+bool relayClockWaitReported = false;
+bool relayStartupFailed = false;
+uint32_t wifiStarted = 0, firstWifiReady = 0;
+uint32_t clockSyncStarted = 0;
+std::atomic<uint32_t> firstRelayReady{0};
+esp_websocket_client_handle_t relayClient = nullptr;
+String relayHeaders;
+QueueHandle_t requests = nullptr;
+constexpr size_t MaxRequest = 4096;
+constexpr uint32_t ConnectionWarningMs = 30000;
+constexpr uint32_t PicoPresenceTimeoutMs = 5000;
+constexpr uint32_t LiveMeasurementTimeoutMs = 2000;
+
+bool sendFrame(const String &id, char kind, const String &body = "") {
+  String frame;
+  if (!frame.reserve(id.length() + 1 + body.length())) return false;
+  frame += id;
+  frame += kind;
+  frame += body;
+  return esp_websocket_client_send_text(relayClient, frame.c_str(), frame.length(),
+                                         pdMS_TO_TICKS(700)) == static_cast<int>(frame.length());
+}
+
+void onRelayEvent(void *, esp_event_base_t, int32_t eventId, void *eventData) {
+  static char incoming[MaxRequest + 1];
+  static size_t received = 0;
+  static size_t expected = 0;
+  static bool wasConnected = false;
+  static bool failureReported = false;
+  if (eventId == WEBSOCKET_EVENT_CONNECTED) {
+    received = expected = 0;
+    wasConnected = true;
+    failureReported = false;
+    const uint32_t now = millis();
+    uint32_t zero = 0;
+    firstRelayReady.compare_exchange_strong(zero, now);
+    connectionLog("[WSS] Connecte au Worker a %lu ms depuis le demarrage.",
+                  static_cast<unsigned long>(now));
+  } else if (eventId == WEBSOCKET_EVENT_DISCONNECTED || eventId == WEBSOCKET_EVENT_CLOSED) {
+    if (wasConnected) {
+      connectionLog("[WSS] Deconnecte. Reconnexion automatique.");
+    } else if (!failureReported) {
+      connectionLog("[WSS] Echec de connexion au Worker. Reconnexion automatique.");
+    }
+    wasConnected = false;
+    failureReported = true;
+  } else if (eventId == WEBSOCKET_EVENT_ERROR && !failureReported) {
+    connectionLog("[WSS] Echec de communication avec le Worker.");
+    failureReported = true;
+  } else if (eventId == WEBSOCKET_EVENT_DATA) {
+    const auto *event = static_cast<const esp_websocket_event_data_t *>(eventData);
+    if (event->op_code != 1 || event->data_len <= 0) return;
+    if (event->payload_offset == 0) {
+      received = 0;
+      expected = event->payload_len > 0 && event->payload_len <= MaxRequest
+                     ? event->payload_len : 0;
+    }
+    if (event->payload_offset != received || received + event->data_len > expected) {
+      received = expected = 0;
+      return;
+    }
+    memcpy(incoming + received, event->data_ptr, event->data_len);
+    received += event->data_len;
+    if (received != expected) return;
+    incoming[received] = '\0';
+    char *message = strdup(incoming);
+    received = expected = 0;
+    if (message && xQueueSend(requests, &message, 0) != pdTRUE) free(message);
+  }
+}
+
+void startRelay() {
+  if (relayClient || relayStartupFailed) return;
+  if (!relay::url[0] || !relay::token[0] || !relay::caPem[0] ||
+      strncmp(relay::url, "wss://", 6) != 0) {
+    connectionLog("[WSS] Echec : configuration du relais absente ou URL WSS invalide.");
+    relayStartupFailed = true;
+    return;
+  }
+  if (time(nullptr) < 1704067200) {
+    if (!relayClockWaitReported && millis() - clockSyncStarted >= ConnectionWarningMs) {
+      connectionLog("[WSS] Echec apres 30 s : horloge non synchronisee. Attente NTP maintenue.");
+      relayClockWaitReported = true;
+    }
+    return;
+  }
+
+  connectionLog("[WSS] Tentative de connexion au Worker Cloudflare.");
+  relayHeaders = String("Authorization: Bearer ") + relay::token + "\r\n";
+  esp_websocket_client_config_t config = {};
+  config.uri = relay::url;
+  config.cert_pem = relay::caPem;
+  config.headers = relayHeaders.c_str();
+  config.buffer_size = MaxRequest;
+  config.task_stack = 16 * 1024;
+  config.ping_interval_sec = 10;
+  config.pingpong_timeout_sec = 15;
+  relayClient = esp_websocket_client_init(&config);
+  if (!relayClient) {
+    connectionLog("[WSS] Echec d'initialisation du client.");
+    relayStartupFailed = true;
+    return;
+  }
+  esp_err_t result = esp_websocket_register_events(
+      relayClient, WEBSOCKET_EVENT_ANY, onRelayEvent, nullptr);
+  if (result == ESP_OK) result = esp_websocket_client_start(relayClient);
+  if (result != ESP_OK) {
+    connectionLog("[WSS] Echec de demarrage du client : %s.", esp_err_to_name(result));
+    esp_websocket_client_destroy(relayClient);
+    relayClient = nullptr;
+    relayStartupFailed = true;
+  }
+}
+
+bool checkEsp(esp_err_t result, const char *operation) {
+  if (result == ESP_OK) {
+    return true;
+  }
+  connectionLog("%s : %s", operation, esp_err_to_name(result));
+  return false;
+}
+
+bool configureWifi() {
+  if (!eduroam::username[0] || !eduroam::password[0] || !eduroam::caPem[0]) {
+    connectionLog("Renseignez include/eduroam_config.h avant de vous connecter.");
+    return false;
+  }
+
+  WiFi.persistent(false);
+  if (!WiFi.mode(WIFI_STA)) {
+    connectionLog("Impossible d'activer le mode station Wi-Fi.");
+    return false;
+  }
+  connectionLog("MAC Wi-Fi : %s", WiFi.macAddress().c_str());
+
+  if (eduroam::useStaticIp &&
+      (!eduroam::localIp || !eduroam::gateway || !eduroam::subnet ||
+       !WiFi.config(eduroam::localIp, eduroam::gateway, eduroam::subnet))) {
+    connectionLog("Configuration IPv4 statique invalide.");
+    return false;
+  }
+
+  return checkEsp(esp_wifi_sta_wpa2_ent_set_identity(
+                      reinterpret_cast<const uint8_t *>(eduroam::identity),
+                      strlen(eduroam::identity)), "Identite externe EAP") &&
+         checkEsp(esp_wifi_sta_wpa2_ent_set_username(
+                      reinterpret_cast<const uint8_t *>(eduroam::username),
+                      strlen(eduroam::username)), "Identifiant EAP") &&
+         checkEsp(esp_wifi_sta_wpa2_ent_set_password(
+                      reinterpret_cast<const uint8_t *>(eduroam::password),
+                      strlen(eduroam::password)), "Mot de passe EAP") &&
+         checkEsp(esp_wifi_sta_wpa2_ent_set_ca_cert(
+                      reinterpret_cast<const uint8_t *>(eduroam::caPem),
+                      sizeof(eduroam::caPem)), "Certificat CA") &&
+         checkEsp(esp_wifi_sta_wpa2_ent_enable(), "WPA2-Enterprise");
+}
+}
+
+DashboardResponse server;
+
+uint32_t wifiReadyMs() { return firstWifiReady; }
+uint32_t relayReadyMs() { return firstRelayReady.load(); }
+
+void DashboardResponse::begin(const JsonDocument &input) {
+  request = &input;
+  id = input["id"] | "";
+  disposition = "";
+  writable = true;
+}
+
+void DashboardResponse::end() {
+  if (writable) sendFrame(id, 'E');
+  request = nullptr;
+}
+
+String DashboardResponse::arg(const char *name) const {
+  return (*request)["args"][name] | "";
+}
+
+bool DashboardResponse::hasArg(const char *name) const {
+  return !(*request)["args"][name].isNull();
+}
+
+String DashboardResponse::header(const char *name) const {
+  return strcmp(name, "X-RALF-Token") == 0 ? String((*request)["token"] | "") : String();
+}
+
+void DashboardResponse::sendHeader(const char *name, const String &value) {
+  if (strcmp(name, "Content-Disposition") == 0) disposition = value;
+}
+
+void DashboardResponse::send(int status, const char *type, const String &body) {
+  JsonDocument metadata;
+  metadata["status"] = status;
+  metadata["type"] = type;
+  if (disposition.length()) metadata["disposition"] = disposition;
+  String header;
+  serializeJson(metadata, header);
+  writable = sendFrame(id, 'H', header);
+  if (body.length()) sendContent(body);
+}
+
+void DashboardResponse::sendContent(const String &body) {
+  for (size_t start = 0; writable && start < body.length();) {
+    size_t end = min(start + 1024, static_cast<size_t>(body.length()));
+    while (end < body.length() && (static_cast<uint8_t>(body[end]) & 0xC0) == 0x80) {
+      ++end;
+    }
+    writable = sendFrame(id, 'D', body.substring(start, end));
+    start = end;
+  }
+}
+
 constexpr size_t LIMIT = 200;
 struct Entry { uint32_t id, ms; String json; };
 Entry journal[LIMIT];
@@ -16,6 +266,8 @@ uint32_t sequence = 0, lastRobotMessageMs = 0, lastMeasurementMs = 0, commandNum
 String bootId, latest = "null", appliedMode = "inconnu";
 String missionSettings = "null", commandSettings, lastTransition = "null";
 bool hasRobotMessage = false, active = false, emergency = false;
+bool picoOnline = false;
+uint32_t uartBytes = 0, uartFrames = 0, uartJsonErrors = 0, uartOverflows = 0;
 char line[1536];
 size_t used = 0;
 bool overflow = false;
@@ -37,6 +289,7 @@ size_t missionCount = 0, missionDropped = 0;
 uint32_t missionStart = 0, missionNumber = 0;
 bool recording = false;
 String recordedSettings, missionResult, missionMode;
+String startRefusal = "null";
 
 uint8_t missionPhase(const char *phase) {
   if (!strcmp(phase, "arming")) return 0;
@@ -50,6 +303,7 @@ void recordMission(JsonDocument &doc, const char *type) {
   if (!strcmp(type, "mission")) {
     const char *event = doc["event"] | "";
     if (!strcmp(event, "start")) {
+      startRefusal = "null";
       missionCount = missionDropped = 0;
       missionStart = millis();
       missionNumber++;
@@ -59,6 +313,10 @@ void recordMission(JsonDocument &doc, const char *type) {
       missionResult = "en_cours";
       recording = true;
       active = true;
+    } else if (!strcmp(event, "start_refused")) {
+      startRefusal = "";
+      serializeJson(doc, startRefusal);
+      active = false;
     } else if (recording && !strcmp(event, "end")) {
       missionResult = doc["result"] | "interrupted";
       recording = false;
@@ -111,8 +369,8 @@ void transmitCommand() {
   if (commandAction == "mission_settings") doc["settings"] = serialized(commandSettings);
   String packet;
   serializeJson(doc, packet);
-  robotUART.print(packet);
-  robotUART.print('\n');
+  packet += "\r\n";
+  robotUART.write(reinterpret_cast<const uint8_t *>(packet.c_str()), packet.length());
   lastTry = millis();
   attempts++;
 }
@@ -120,11 +378,15 @@ void receiveData() {
   int budget = 2048;
   while (robotUART.available() && budget-- > 0) {
     char c = (char)robotUART.read();
+    ++uartBytes;
     if (c == '\n') {
       line[used] = 0;
+      if (overflow) ++uartOverflows;
       if (!overflow && used) {
         JsonDocument doc;
-        if (!deserializeJson(doc, line) && doc.is<JsonObject>()) {
+        if (deserializeJson(doc, line) || !doc.is<JsonObject>()) {
+          ++uartJsonErrors;
+        } else {
           const char *type = doc["type"] | "";
           const bool telemetry = !strcmp(type, "telemetry");
           const bool status = !strcmp(type, "status");
@@ -132,6 +394,13 @@ void receiveData() {
           const bool transition = !strcmp(type, "transition");
           recordMission(doc, type);
           if (telemetry || status || ack || transition || !strcmp(type, "mission_sample") || !strcmp(type, "mission")) {
+            if (!hasRobotMessage) {
+              connectionLog("[Pico] Premiere trame UART JSON recue : %s.", type);
+            } else if (!picoOnline) {
+              connectionLog("[Pico] Liaison UART retablie : %s.", type);
+            }
+            picoOnline = true;
+            ++uartFrames;
             lastRobotMessageMs = millis();
             hasRobotMessage = true;
             if (doc["mode"].is<const char*>()) appliedMode = doc["mode"].as<String>();
@@ -179,7 +448,6 @@ void downloadMission() {
   }
   server.sendHeader("Content-Disposition", "attachment; filename=RALF-" + bootId +
                     "-mission-" + String(missionNumber) + ".tsv");
-  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   server.send(200, "text/tab-separated-values; charset=utf-8", "");
   server.sendContent("# resultat: " + missionResult + "\n# mode: " + missionMode +
                      "\n# lignes non conservees: " + String(missionDropped) +
@@ -248,7 +516,7 @@ void actionRequest() {
     }
   }
   if (action != "stop") {
-    if (!hasRobotMessage || millis() - lastRobotMessageMs > 2000) {
+    if (!picoOnline) {
       sendError(409, "Aucun message recent du Pico"); return;
     }
     if (waiting || active || emergency) {
@@ -261,6 +529,7 @@ void actionRequest() {
   // Un stop remplace immediatement toute commande en attente.
   commandId = bootId + "-" + String(++commandNumber);
   commandAction = action; commandMode = mode; commandAngle = angle;
+  if (action == "start") startRefusal = "null";
   commandSettings = requestedSettings;
   appliedAngle = -1;
   commandStatus = "envoyee";
@@ -288,11 +557,19 @@ void dataRequest() {
   JsonDocument doc;
   doc["boot"] = bootId;
   doc["uptime_ms"] = millis();
+  doc["wifi_ready_ms"] = wifiReadyMs();
+  doc["wss_ready_ms"] = relayReadyMs();
+  JsonObject uart = doc["uart"].to<JsonObject>();
+  uart["bytes"] = uartBytes;
+  uart["frames"] = uartFrames;
+  uart["json_errors"] = uartJsonErrors;
+  uart["overflows"] = uartOverflows;
   doc["sequence"] = sequence;
   doc["oldest"] = count ? journal[(head + LIMIT - count) % LIMIT].id : sequence + 1;
   doc["age_ms"] = hasRobotMessage ? millis() - lastRobotMessageMs : 0;
-  doc["connected"] = hasRobotMessage && millis() - lastRobotMessageMs <= 2000;
-  doc["measures_live"] = appliedMode == "dev" && latest != "null" && millis() - lastMeasurementMs <= 2000;
+  doc["connected"] = picoOnline;
+  doc["measures_live"] = picoOnline && appliedMode == "dev" && latest != "null" &&
+                         millis() - lastMeasurementMs <= LiveMeasurementTimeoutMs;
   doc["mode"] = appliedMode;
   doc["active"] = active;
   doc["emergency"] = emergency;
@@ -300,6 +577,7 @@ void dataRequest() {
   doc["mission_settings"] = serialized(missionSettings);
   doc["last_transition"] = serialized(lastTransition);
   doc["mission_recording"] = recording;
+  doc["start_refusal"] = serialized(startRefusal);
   doc["mission_download"] = missionNumber > 0 && !recording && !active;
   JsonObject cmd = doc["command"].to<JsonObject>();
   cmd["id"] = commandId; cmd["action"] = commandAction;
@@ -329,30 +607,104 @@ void clearRequest() {
   // L'effacement du journal ne modifie ni la mission ni la commande en cours.
   server.send(200, "application/json", "{\"sequence\":" + String(sequence) + "}");
 }
-void setup() {
-  // GP43/GP44 sont reserves a robotUART. Ne pas initialiser Serial0.
+void setupRobot() {
   bootId = String(esp_random(), HEX) + String(esp_random(), HEX);
   robotUART.setRxBufferSize(4096);
   robotUART.begin(115200, SERIAL_8N1, RX_PIN, TX_PIN);
-  WiFi.mode(WIFI_AP);
-  WiFi.softAPConfig(IPAddress(192,168,4,1), IPAddress(192,168,4,1), IPAddress(255,255,255,0));
-  WiFi.softAP("RALF", "ralf2026");
-  const char *headers[] = {"X-RALF-Token"};
-  server.collectHeaders(headers, 1);
-  server.on("/", HTTP_GET, [] {
-    String page = FPSTR(PAGE);
-    page.replace("__TOKEN__", bootId);
-    server.sendHeader("Cache-Control", "no-store");
-    server.send(200, "text/html; charset=utf-8", page);
-  });
-  server.on("/data", HTTP_GET, dataRequest);
-  server.on("/mission.tsv", HTTP_GET, downloadMission);
-  server.on("/action", HTTP_POST, actionRequest);
-  server.on("/clear", HTTP_POST, clearRequest);
-  server.begin();
 }
-void loop() {
+
+void serviceRobot() {
   receiveData();
   retryCommand();
-  server.handleClient();
+}
+
+void dashboardRequest(const JsonDocument &request) {
+  const char *path = request["path"] | "";
+  // The Worker validates HTTP methods before relaying requests by path.
+  if (!strcmp(path, "/data")) dataRequest();
+  else if (!strcmp(path, "/mission.tsv")) downloadMission();
+  else if (!strcmp(path, "/action")) actionRequest();
+  else if (!strcmp(path, "/clear")) clearRequest();
+  else sendError(404, "Route inconnue");
+}
+
+void setup() {
+  Serial.begin(115200);
+  setupRobot();
+  WiFi.onEvent([](arduino_event_id_t, arduino_event_info_t info) {
+    wifiDisconnectReason.store(info.wifi_sta_disconnected.reason);
+  }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+  requests = xQueueCreate(4, sizeof(char *));
+  connectionLog("[Wi-Fi] Tentative de connexion a eduroam.");
+  wifiConfigured = requests && configureWifi();
+  if (wifiConfigured) {
+    WiFi.setAutoReconnect(true);
+    wifiStarted = millis();
+    if (WiFi.begin("eduroam") == WL_CONNECT_FAILED) {
+      connectionLog("[Wi-Fi] Impossible de lancer la connexion a eduroam.");
+    }
+  } else {
+    connectionLog("[Wi-Fi] Echec de l'initialisation. WSS indisponible.");
+  }
+}
+
+void loop() {
+  if (picoOnline && millis() - lastRobotMessageMs > PicoPresenceTimeoutMs) {
+    picoOnline = false;
+    connectionLog("[Pico] Liaison UART perdue : aucune trame valide depuis 5 s.");
+  }
+  serviceRobot();
+  static bool uartWarningReported = false;
+  if (!hasRobotMessage && !uartWarningReported && millis() >= 5000) {
+    uartWarningReported = true;
+    connectionLog("[Pico] Aucune trame valide apres 5 s : %lu octets, %lu JSON invalides, %lu lignes trop longues.",
+                  static_cast<unsigned long>(uartBytes), static_cast<unsigned long>(uartJsonErrors),
+                  static_cast<unsigned long>(uartOverflows));
+  }
+  const bool connected = wifiConfigured && WiFi.status() == WL_CONNECTED && WiFi.localIP();
+  if (connected && !networkReady) {
+    if (!firstWifiReady) firstWifiReady = millis();
+    connectionLog("[Wi-Fi] Connecte a eduroam a %lu ms depuis le demarrage (%lu ms d'attente).",
+                  static_cast<unsigned long>(millis()),
+                  static_cast<unsigned long>(millis() - wifiStarted));
+    connectionLog("[WSS] Synchronisation NTP avant la connexion TLS.");
+    clockSyncStarted = millis();
+    relayClockWaitReported = false;
+    configTime(0, 0, "time.cloudflare.com", "pool.ntp.org");
+  } else if (!connected && networkReady) {
+    connectionLog("[Wi-Fi] Deconnecte (motif ESP-IDF : %d). Reconnexion automatique.",
+                  wifiDisconnectReason.load());
+    wifiStarted = millis();
+    wifiWaitReported = false;
+  } else if (wifiConfigured && !connected && !wifiWaitReported &&
+             millis() - wifiStarted >= ConnectionWarningMs) {
+    connectionLog("[Wi-Fi] Echec apres 30 s sans adresse IP (dernier motif ESP-IDF : %d).",
+                  wifiDisconnectReason.load());
+    wifiWaitReported = true;
+  }
+  networkReady = connected;
+  if (connected) startRelay();
+
+  char *message = nullptr;
+  if (requests && xQueueReceive(requests, &message, 0) == pdTRUE) {
+    static bool firstRequestReported = false;
+    JsonDocument request;
+    const auto jsonError = deserializeJson(request, message);
+    const bool validId = strlen(request["id"] | "") == 36;
+    const bool fresh = time(nullptr) < (request["expires"] | 0LL);
+    if (!firstRequestReported) {
+      firstRequestReported = true;
+      connectionLog("[WSS] Premiere requete du Worker : JSON %s, identifiant %s, expiration %s.",
+                    jsonError ? "invalide" : "valide", validId ? "valide" : "invalide",
+                    fresh ? "valide" : "depassee ou absente");
+    }
+    if (connected && relayClient && esp_websocket_client_is_connected(relayClient) &&
+        !jsonError && validId && fresh) {
+      server.begin(request);
+      dashboardRequest(request);
+      server.end();
+    }
+    free(message);
+  }
+  delay(2);
 }

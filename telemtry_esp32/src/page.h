@@ -80,7 +80,6 @@ const char PAGE[] PROGMEM = R"HTML(
 <div class="footer"><button id="export" class="primary" disabled>Exporter en TXT</button><button id="clear">Effacer le journal</button></div>
 <p class="hint">200 derniers messages conservés en mémoire vive. Horaires locaux calculés depuis l’horloge de cet appareil. Exporter avant de couper l’alimentation.</p>
 </main><script>
-const token='__TOKEN__';
 const el=id=>document.getElementById(id);
 let logs=[],lastId=0,boot=null,clockBase=null,generation=0,clearing=false,actionBusy=false,awaitId=null,connected=false,robotActive=false,robotEmergency=false,actualMode='inconnu',gap=false;
 const fmt=v=>v==null?'—':String(v);
@@ -151,7 +150,21 @@ function sendPendingAngle(){
  pendingAngle=null;
  if(connected&&!robotActive&&!robotEmergency)action('trapdoor','',angle+90);
 }
-async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'X-RALF-Token':token,'Content-Type':'application/x-www-form-urlencoded'},body});const d=await r.json();if(!r.ok)throw Error(d.error||'Erreur HTTP');return d;}
+async function readJsonResponse(response){
+ const type=response.headers.get('Content-Type')||'';
+ const body=await response.text();
+ let data;
+ if(type.toLowerCase().includes('application/json')){
+  try{data=JSON.parse(body);}catch{}
+ }
+ if(!response.ok){
+  const detail=data?.error||(type.startsWith('text/plain')?body.trim().slice(0,200):'');
+  throw Error('HTTP '+response.status+(detail?' · '+detail:''));
+ }
+ if(!data||typeof data!=='object')throw Error('Réponse JSON invalide (HTTP '+response.status+')');
+ return data;
+}
+async function post(url,body){return readJsonResponse(await fetch(url,{method:'POST',headers:{'X-RALF-Token':boot||'','Content-Type':'application/x-www-form-urlencoded'},body}));}
 async function action(name,mode,angle,settings){
  currentAction=name;actionBusy=true;buttons();el('command').className='';el('command').textContent=name==='stop'?'Envoi de l’arrêt…':'Envoi de la commande…';
  // Chaque clic lance directement sa requête HTTP, même si le rafraîchissement est en cours.
@@ -189,7 +202,7 @@ el('missionSettings').onsubmit=event=>{
 };
 async function refresh(){const gen=generation;try{
  if(clearing)return;
- const r=await fetch('/data?after='+lastId,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();if(gen!==generation)return;
+ const d=await readJsonResponse(await fetch('/data?after='+lastId,{cache:'no-store'}));if(gen!==generation)return;
  let changed=false;if(boot!==d.boot){logs=[];lastId=0;gap=false;boot=d.boot;clockBase=Date.now()-d.uptime_ms;awaitId=null;pendingAngle=null;settingsDirty=false;changed=true;}
  connected=d.connected;robotActive=d.active;robotEmergency=d.emergency;actualMode=d.mode;
  updateDataState(d.measures_live);
@@ -202,7 +215,9 @@ async function refresh(){const gen=generation;try{
  if(logs.length>200)logs=logs.slice(-200);if(changed)render();
  updateTriggerReadings(d.measures_live?data.diagnostics:null);
  el('missionDownload').hidden=!d.mission_download;
- el('recordingState').textContent=d.mission_recording?'Enregistrement en cours.':
+ const refusal=d.start_refusal;
+ el('recordingState').textContent=refusal?'Départ refusé · hauteur au-dessus de '+refusal.minimum_height_cm+' cm non confirmée. Dernière mesure : '+(refusal.last_height_cm==null?'indisponible':refusal.last_height_cm+' cm')+'.':
+  d.mission_recording?'Enregistrement en cours.':
   d.mission_download?'Mesures et paramètres disponibles.':'Aucune mission enregistrée.';
  el('lastTransition').textContent=d.last_transition?transitionLabel(d.last_transition):'Aucune transition reçue.';
  const c=d.command;
@@ -218,7 +233,7 @@ async function refresh(){const gen=generation;try{
  if(robotActive||robotEmergency)pendingAngle=null;
  buttons();
  sendPendingAngle();
- }catch(e){connected=false;updateDataState(false);el('status').textContent='Connexion ou données indisponibles';el('status').className='bad';buttons();}
+ }catch(e){connected=false;updateDataState(false);el('status').textContent='Connexion ou données indisponibles ('+e.message+')';el('status').className='bad';buttons();}
  finally{setTimeout(refresh,250);}}
 el('export').onclick=()=>{const lines=['R.A.L.F. — Journal des messages reçus','Export : '+stamp(Date.now()),''];for(const m of logs){lines.push('['+stamp(m.date)+'] '+formatted(m.data),'JSON : '+JSON.stringify(m.data),'');}const url=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='RALF-'+new Date().toISOString().replace(/[:.]/g,'-')+'.txt';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 el('clear').onclick=async()=>{if(!confirm('Effacer le journal ? La mission continue.'))return;clearing=true;generation++;try{const d=await post('/clear','');logs=[];lastId=d.sequence;gap=false;render();}catch(e){el('count').textContent=e.message;}finally{clearing=false;}};

@@ -43,7 +43,7 @@ Avec `ARMING_END_OFFSET_CM = 0` par défaut, le robot applique la puissance d’
 
 ## 2. Détection des repères
 
-Les hauteurs saisies sont celles du câble au-dessus du sol. Le capteur est placé `SENSOR_BELOW_CABLE_CM` plus bas (16 cm dans la configuration livrée). Le Pico ajoute ce décalage à chaque lecture valide avant le filtrage, au repos comme en mission. Par exemple, une lecture de 164 cm devient une hauteur de câble de 180 cm. La console, le tableau de bord et le TSV utilisent cette même référence. Le décalage est réglable depuis l’ESP et les cibles saisies gardent leur valeur.
+Les hauteurs saisies sont celles du câble au-dessus du sol. Le capteur est placé `SENSOR_BELOW_CABLE_CM` plus bas (23 cm dans la configuration livrée). Le Pico ajoute ce décalage à chaque lecture valide avant le filtrage, au repos comme en mission. Par exemple, une lecture de 157 cm devient une hauteur de câble de 180 cm. La console, le tableau de bord et le TSV utilisent cette même référence. Le décalage est réglable depuis l’ESP et les cibles saisies gardent leur valeur.
 
 Avant de commander le moteur, le Pico exige trois mesures ultrasoniques valides et consécutives au-dessus du bord supérieur de la fenêtre du premier repère. Les mesures sont espacées d’au moins 50 ms et respectent le seuil de cohérence entre lectures. Une mesure basse ou invalide remet cette confirmation à zéro. À l’expiration de `START_VALIDATION_TIMEOUT_S`, le départ est refusé sans LED rouge et nécessite une nouvelle demande.
 

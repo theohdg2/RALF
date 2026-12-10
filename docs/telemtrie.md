@@ -1,6 +1,8 @@
 # Télémétrie R.A.L.F.
 
-Le Raspberry Pi Pico mesure les capteurs, pilote le moteur et la trappe, et valide les commandes. L’ESP32-S3 reçoit les trames UART et héberge le tableau de bord. Le Pico peut lancer une mission au bouton lorsque la liaison UART est indisponible.
+Le Raspberry Pi Pico mesure les capteurs, pilote le moteur et la trappe, et valide les commandes. L’ESP32-S3 reçoit les trames UART et transmet les réponses du tableau de bord au Worker Cloudflare via WSS. Le Pico peut lancer une mission au bouton lorsque la liaison UART est indisponible.
+
+Sur le port **USB natif** ou sur le port **USB–UART** de téléversement, le moniteur série à **115200 bauds** affiche les tentatives, connexions, échecs et déconnexions de l’ESP32 avec les préfixes `[Wi-Fi]` et `[WSS]`. Le Pico ignore ces lignes sur sa liaison UART et continue à traiter les commandes JSON. Après 30 secondes sans adresse IP ou sans synchronisation NTP, l’ESP32 signale le délai et poursuit l’attente. Ouvrir le moniteur puis redémarrer l’ESP32 pour voir les premiers messages.
 
 ## Câblage et installation
 
@@ -12,22 +14,56 @@ Le Raspberry Pi Pico mesure les capteurs, pilote le moteur et la trappe, et vali
 
 La liaison utilise 115 200 bauds en 8N1. Le servo de la trappe est sur GP3. Les broches UART sont définies par `TELEMETRY_TX_GP` et `TELEMETRY_RX_GP` dans le TOML.
 
-1. Lancer `migration.bat` pour copier le programme et `telemetry.py` sur le Pico.
-2. Compiler et flasher l’ESP32 séparément depuis le projet `telemtry_esp32/`. Ce dossier reste sur le PC pendant la migration.
-3. Rejoindre le réseau Wi-Fi local `RALF`, puis ouvrir `http://192.168.4.1/`.
+### Installer le Pico
+
+Suivre l’[installation CircuitPython](../README.md#installation), puis connecter les deux cartes selon le tableau.
+
+### Déployer le relais Cloudflare
+
+Avec Node.js et un compte Cloudflare Workers, exécuter ces commandes depuis la racine du dépôt. Le fichier `wrangler.toml` déclare le Durable Object qui gère la connexion de l’ESP32.
+
+```powershell
+Push-Location telemtry_esp32/lib/relais
+npx wrangler login
+npx wrangler deploy
+npx wrangler secret put DEVICE_TOKEN
+npx wrangler secret put OPERATOR_PASSWORD
+Pop-Location
+```
+
+Saisir les secrets aux invites de Wrangler. Utiliser un jeton généré pour l’ESP32 et un mot de passe distinct pour l’opérateur. Copier l’adresse HTTPS affichée au déploiement. Le tableau de bord s’ouvre à cette adresse avec l’identifiant `ralf` et le mot de passe opérateur.
+
+### Configurer et flasher l’ESP32-S3
+
+Depuis la racine du dépôt, créer les deux fichiers privés à partir des modèles lors de la première installation.
+
+```powershell
+Copy-Item telemtry_esp32/include/eduroam_config.example.h telemtry_esp32/include/eduroam_config.h
+Copy-Item telemtry_esp32/include/relay_config.example.h telemtry_esp32/include/relay_config.h
+```
+
+- Renseigner `identity`, `username`, `password` et `caPem` selon le profil eduroam fourni par l’établissement. Le DHCP est activé par défaut.
+- Dans le fichier du relais, renseigner `url` avec l’adresse du Worker en `wss://` suivie de `/device`, `token` avec la valeur de `DEVICE_TOKEN` et `caPem` avec le certificat d’autorité PEM qui permet de vérifier le certificat TLS du Worker.
+
+Les deux fichiers privés sont ignorés par Git. Les modèles à champs vides permettent de compiler le firmware sans identifiants.
+
+L’ESP32 rejoint **eduroam** en mode station, attend une adresse IP puis synchronise son horloge avant la connexion TLS au Worker. Les durées depuis le démarrage figurent dans `/data` (`wifi_ready_ms` et `wss_ready_ms`) et sur le port USB natif de l’ESP. La connexion Wi-Fi et WSS est dans 	elemtry_esp32/src/main.cpp. Le port UART du robot reste réservé à la liaison Pico.
 
 Depuis la racine du dépôt, PlatformIO prend le dossier de l’ESP32 comme projet.
 
 ```powershell
 pio run -d telemtry_esp32
 pio run -d telemtry_esp32 -t upload
+pio device monitor -d telemtry_esp32 -b 115200
 ```
+
+Une fois la connexion WSS établie, ouvrir le tableau de bord et vérifier que le Pico est détecté. Basculer en DEV pour voir les mesures en direct.
 
 ## Mesures et phases
 
 Le Pico démarre en **PROD**. Le tableau de bord et un appui long au repos permettent de basculer en **DEV**. En DEV, les mesures s’actualisent au repos et pendant la descente, avec au plus une trame de mesure toutes les 200 ms. En PROD, le résumé des mesures reste en pause, tandis que les messages d’état, les commandes, les transitions et l’enregistrement de mission continuent.
 
-- La hauteur affichée est celle du câble au-dessus du sol. Le Pico ajoute `SENSOR_BELOW_CABLE_CM` aux mesures ultrasoniques valides avant de les filtrer. Avec le décalage livré de 16 cm, une lecture ultrasonique de 164 cm est affichée comme 180 cm. Les cibles sont saisies dans cette même référence.
+- La hauteur affichée est celle du câble au-dessus du sol. Le Pico ajoute `SENSOR_BELOW_CABLE_CM` aux mesures ultrasoniques valides avant de les filtrer. Avec le décalage livré de 23 cm, une lecture ultrasonique de 157 cm est affichée comme 180 cm. Les cibles sont saisies dans cette même référence.
 - Pendant la mission, les diagnostics DEV indiquent la médiane des trois mesures, le seuil de distance, le delta signé en cm, la référence lumineuse, la marge au seuil optique, la fenêtre, la bande attendue et le compteur de confirmations.
 - Les phases moteur sont armement, approche, largage et descente après fermeture. Avant la commande du moteur, le Pico vérifie trois mesures cohérentes au-dessus de la fenêtre du premier repère. Avec `ARMING_END_OFFSET_CM = 0`, la puissance d’approche s’applique dès cette validation.
 - Chaque transition indique sa source. En validation duale, un secours par hauteur après la fenêtre affiche « secours ultrasons : validation optique absente ».
@@ -45,6 +81,14 @@ Le Pico démarre en **PROD**. Le tableau de bord et un appui long au repos perme
 Le formulaire regroupe les cibles, les quatre puissances PWM, les réglages d’armement, le décalage du capteur et les paramètres optiques. La source est réglable par repère : ultrasons seuls, luminosité seule, premier capteur confirmé ou validation des deux. L’ordre optique est réglé par défaut sur noir puis blanc et peut être inversé depuis le tableau de bord. Le contraste simple historique est aussi disponible. Les changements faits depuis le formulaire restent actifs jusqu’au redémarrage du Pico. Les valeurs permanentes se règlent dans `settings.toml`.
 
 ## Protocole UART
+
+Si le Pico ne confirme pas une hauteur de départ au-dessus de la fenêtre du premier repère, le tableau de bord affiche le seuil requis et la dernière mesure disponible. Le tableau de bord affiche aussi les codes HTTP et les messages d’erreur textuels renvoyés par le Worker.
+
+Les diagnostics série utilisent les fins de ligne CRLF. Le tableau de bord signale le Pico hors ligne après cinq secondes sans trame valide. Les mesures en direct restent considérées comme récentes pendant deux secondes. L’ESP32 envoie un ping WSS toutes les dix secondes pour maintenir la connexion au Worker au repos.
+
+L’ESP32 attend un objet JSON par ligne, terminé par LF. Le Pico envoie aussi des trames `status` en mode production. Sur le moniteur série, un message `[Pico]` confirme le premier JSON reconnu ou indique le nombre d’octets, d’erreurs JSON et de lignes trop longues après cinq secondes sans trame valide. Les compteurs figurent aussi dans `/data`, sous `uart`.
+
+Le Worker valide la méthode HTTP et transmet le chemin de la requête à l’ESP32. L’ESP32 renvoie les métadonnées, le corps et la fin de réponse avec les trames WSS `H`, `D` et `E`. La page récupère son jeton de session dans le champ `boot` de `/data` avant d’envoyer des commandes.
 
 Les messages sont des objets JSON encodés en UTF-8 et terminés par un saut de ligne. Une commande doit tenir dans 1 024 octets avant le saut de ligne. Elle contient `type: "command"`, un `id` unique et une `action`. Exemple de demande de mode :
 

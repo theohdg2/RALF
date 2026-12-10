@@ -15,7 +15,7 @@ MOTOR_POWER_DURING_RELEASE = 100  # Entre le 1er et le 2e : trappe ouverte
 MOTOR_POWER_AFTER_RELEASE = 100  # Entre le 2e et le 3e : trappe fermee
 
 # Sécurité du déplacement.
-SENSOR_BELOW_CABLE_CM = 16  # Decalage vertical entre le cable et le capteur
+SENSOR_BELOW_CABLE_CM = 23  # Decalage vertical entre le cable et le capteur
 SECURITY_LEEWAY = 1
 MAX_INVALID_READINGS = 8
 DISTANCE_SAMPLES = 3

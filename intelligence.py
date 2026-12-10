@@ -280,7 +280,8 @@ class Intelligence:
             play_music(AvailableMusics.INIT_ERROR)
             time.sleep(0.5)
 
-    def run_intelligence(self, sample_reporter=None, should_stop=None, transition_reporter=None, start_reporter=None):
+    def run_intelligence(self, sample_reporter=None, should_stop=None, transition_reporter=None,
+                         start_reporter=None, start_refusal_reporter=None):
         """Retourne True en fin de mission, False en urgence, None si le départ est refusé.
 
         Le moteur et la trappe sont remis à leur état sûr par le bloc finally,
@@ -318,6 +319,8 @@ class Intelligence:
             else:
                 print("Depart refuse : hauteur au-dessus de {} cm non confirmee ; derniere lecture {} cm."
                       .format(arming_height, height))
+                if start_refusal_reporter is not None:
+                    start_refusal_reporter(arming_height, height)
                 return None
 
             last_median_height = sorted(distance_history)[1]

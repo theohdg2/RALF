@@ -1,6 +1,6 @@
 # R.A.L.F. — Robot autonome de largage forestier
 
-R.A.L.F. descend le long d’un câble incliné. Trois repères matérialisent l’ouverture de la trappe, sa fermeture et l’arrêt du moteur. Dans le sens de la descente, chacun mesure **6 cm le long du câble**, avec **3 cm de noir suivis de 3 cm de blanc**.
+R.A.L.F. descend le long d’un câble incliné. Trois repères matérialisent l’ouverture de la trappe, sa fermeture et l’arrêt du moteur. Chaque repère mesure **6 cm le long du câble**. Pour le parcours avec **3 cm de blanc suivis de 3 cm de noir** dans le sens de la descente, régler `TAPE_ORDER = "white_black"` avant le départ.
 
 - **Matériel :** Raspberry Pi Pico H + WuKong 2040, moteur CC, servo de trappe, capteur ultrasonique DFRobot URM09, capteur analogique de luminosité, bouton, NeoPixels et buzzer.
 - **Logiciel embarqué :** CircuitPython. `code.py` démarre le robot et `intelligence.py` gère les trois phases de déplacement.
@@ -29,7 +29,9 @@ Lors de chaque transition de mission, le port série indique si le seuil ultraso
 
 ### Télémétrie et commandes UART
 
-Voir la [documentation de la télémétrie](docs/telemtrie.md) pour le câblage, les trames UART et les exports.
+Voir la [documentation de la télémétrie](docs/telemtrie.md) pour le câblage, les trames UART et les exports. Le tableau de bord passe par le relais Cloudflare en WSS après connexion de l’ESP32 à eduroam.
+
+Le moniteur série affiche l’état des connexions Wi-Fi et WSS à 115200 bauds sur l’USB natif de l’ESP32 et sur le port USB–UART utilisé pour le téléversement.
 
 En développement, le Pico envoie des trames JSON avec la hauteur, la luminosité, la phase et l’état de la trappe, au plus cinq fois par seconde. Relier GP0 (TX) à ESP RX44, GP1 (RX) à ESP TX43 et les masses. La liaison fonctionne à 115200 bauds et les broches sont réglables dans `settings.toml`.
 
@@ -48,11 +50,13 @@ L’ESP enregistre jusqu’à 2 048 lignes pour la dernière mission, en DEV com
 ## Installation
 
 1. Installer une version de CircuitPython compatible avec le Pico H et la carte WuKong 2040.
-2. Placer `code.py`, `intelligence.py`, `settings.py`, `settings.toml`, `utils.py`, `servo.py` et `available_musics.py` à la racine du volume `CIRCUITPY`.
+2. Placer `code.py`, `intelligence.py`, `telemetry.py`, `settings.py`, `settings.toml`, `utils.py`, `servo.py` et `available_musics.py` à la racine du volume `CIRCUITPY`.
 3. Copier les bibliothèques de `lib/`, notamment `wumons`, `wumons_i2c`, `adafruit_motor`, ainsi que les dépendances Adafruit nécessaires (`adafruit_bus_device`, `adafruit_pixelbuf`, etc.).
 4. Modifier les hauteurs, les trois puissances moteur et les paramètres optiques dans `settings.toml`, puis démarrer avec le bouton connecté sur GP28.
 
-Sous Windows, `migration.bat` copie les fichiers vers `D:\`. Le script vérifie que le lecteur est accessible et que les fichiers sources sont disponibles. La copie inclut code_demo.py pour les essais UART sur banc. Les bibliothèques de `lib/` sont à copier lors de l’installation initiale.
+Sous Windows, `migration.bat` copie les fichiers vers `D:\`. Vérifier que ce lecteur correspond au volume `CIRCUITPY` ou adapter la destination du script. Les bibliothèques de `lib/` sont à copier lors de l’installation initiale. Pour les essais UART sur banc, sauvegarder le programme de mission et copier `code_demo.py` sous le nom `code.py` sur le Pico.
+
+Suivre ensuite le [guide de télémétrie](docs/telemtrie.md#câblage-et-installation) pour câbler et flasher l’ESP32-S3, déployer le Worker Cloudflare et ouvrir le tableau de bord. Le Pico échange des trames UART avec l’ESP32, qui se connecte au relais via eduroam et WSS.
 
 ### Brochage
 
@@ -85,7 +89,7 @@ Les valeurs autorisées sont **strictement supérieures à 0 et inférieures ou 
 
 ### Positions et détection
 
-Les hauteurs saisies sont celles du câble au-dessus du sol. Le capteur est placé `SENSOR_BELOW_CABLE_CM` plus bas (16 cm dans la configuration livrée). Le Pico ajoute ce décalage à chaque lecture valide avant le filtrage, au repos comme en mission. Par exemple, une lecture de 164 cm devient une hauteur de câble de 180 cm. La console, le tableau de bord et le TSV utilisent cette même référence. Le décalage est réglable depuis l’ESP et les cibles saisies gardent leur valeur.
+Les hauteurs saisies sont celles du câble au-dessus du sol. Le capteur est placé `SENSOR_BELOW_CABLE_CM` plus bas (23 cm dans la configuration livrée). Le Pico ajoute ce décalage à chaque lecture valide avant le filtrage, au repos comme en mission. Par exemple, une lecture de 157 cm devient une hauteur de câble de 180 cm. La console, le tableau de bord et le TSV utilisent cette même référence. Le décalage est réglable depuis l’ESP et les cibles saisies gardent leur valeur.
 
 | Réglage | Valeur livrée | Rôle |
 |---|---:|---|
@@ -130,7 +134,7 @@ Sous Windows, si `python` ne fonctionne pas :
 py -m unittest discover -s tests -v
 ```
 
-Les 47 tests passent, dont la séquence optique, la calibration du servo et la reproductibilité du simulateur.
+Les 48 tests couvrent notamment la détection optique, les commandes UART, la calibration du servo et la reproductibilité du simulateur.
 
 ## Simulations à trois repères
 

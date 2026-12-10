@@ -73,6 +73,15 @@ class TelemetryTests(unittest.TestCase):
         self.assertEqual(self.telemetry.mode, "prod")
         self.assertEqual([ack["id"] for ack in self.uart.output], ["after-overflow"])
 
+    def test_esp_connection_logs_do_not_interfere_with_pico_commands(self):
+        self.telemetry.configure(None, None, lambda _: True)
+        self.uart.input = b"[Wi-Fi] Tentative de connexion a eduroam.\r\n"
+        self.uart.input += json.dumps(self.command("mode", "after-log", mode="prod")).encode() + b"\r\n"
+        self.uart.input += b"[WSS] Connecte au Worker.\r\n"
+        self.telemetry.poll()
+        self.assertEqual(self.telemetry.mode, "prod")
+        self.assertEqual([ack["id"] for ack in self.uart.output], ["after-log"])
+
     def test_mode_start_and_stop_priority(self):
         calls = []
         self.telemetry.configure(lambda mode: calls.append(("start", mode)),

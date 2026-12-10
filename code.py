@@ -134,6 +134,10 @@ def handle_start_action(decision_engine, development_mode=False, uart_ready=Fals
             snapshot[key] = getattr(decision_engine, key)
         telemetry.send_mission_event("start", settings=snapshot, phase=phase, mode=telemetry.mode)
 
+    def report_start_refusal(minimum_height, last_height):
+        telemetry.send_mission_event("start_refused",
+                                     minimum_height_cm=minimum_height, last_height_cm=last_height)
+
     try:
         if uart_ready:
             telemetry.set_mission_active(True)
@@ -142,6 +146,7 @@ def handle_start_action(decision_engine, development_mode=False, uart_ready=Fals
             should_stop=poll_remote_stop if uart_ready else None,
             transition_reporter=report_transition if uart_ready else None,
             start_reporter=report_start if uart_ready else None,
+            start_refusal_reporter=report_start_refusal if uart_ready else None,
         )
         return result
     finally:
