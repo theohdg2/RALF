@@ -23,7 +23,7 @@ Suivre l’[installation CircuitPython](../README.md#installation), puis connect
 Avec Node.js et un compte Cloudflare Workers, exécuter ces commandes depuis la racine du dépôt. Le fichier `wrangler.toml` déclare le Durable Object qui gère la connexion de l’ESP32.
 
 ```powershell
-Push-Location telemtry_esp32/lib/relais
+Push-Location telemetry_esp32/lib/relais
 npx wrangler login
 npx wrangler deploy
 npx wrangler secret put DEVICE_TOKEN
@@ -38,8 +38,8 @@ Saisir les secrets aux invites de Wrangler. Utiliser un jeton généré pour l�
 Depuis la racine du dépôt, créer les deux fichiers privés à partir des modèles lors de la première installation.
 
 ```powershell
-Copy-Item telemtry_esp32/include/eduroam_config.example.h telemtry_esp32/include/eduroam_config.h
-Copy-Item telemtry_esp32/include/relay_config.example.h telemtry_esp32/include/relay_config.h
+Copy-Item telemetry_esp32/include/eduroam_config.example.h telemetry_esp32/include/eduroam_config.h
+Copy-Item telemetry_esp32/include/relay_config.example.h telemetry_esp32/include/relay_config.h
 ```
 
 - Renseigner `identity`, `username`, `password` et `caPem` selon le profil eduroam fourni par l’établissement. Le DHCP est activé par défaut.
@@ -52,9 +52,9 @@ L’ESP32 rejoint **eduroam** en mode station, attend une adresse IP puis synchr
 Depuis la racine du dépôt, PlatformIO prend le dossier de l’ESP32 comme projet.
 
 ```powershell
-pio run -d telemtry_esp32
-pio run -d telemtry_esp32 -t upload
-pio device monitor -d telemtry_esp32 -b 115200
+pio run -d telemetry_esp32
+pio run -d telemetry_esp32 -t upload
+pio device monitor -d telemetry_esp32 -b 115200
 ```
 
 Une fois la connexion WSS établie, ouvrir le tableau de bord et vérifier que le Pico est détecté. Basculer en DEV pour voir les mesures en direct.
