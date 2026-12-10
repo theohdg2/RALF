@@ -233,7 +233,7 @@ class Intelligence:
             play_music(AvailableMusics.INIT_ERROR)
             time.sleep(0.5)
 
-    def run_intelligence(self, sample_reporter=None):
+    def run_intelligence(self, sample_reporter=None, transition_reporter=None):
         """Retourne True en fin de mission, False en urgence, None si le départ est refusé.
 
         Le moteur et la trappe sont remis à leur état sûr par le bloc finally,
@@ -440,6 +440,8 @@ class Intelligence:
                 else:
                     source = "luminosite uniquement"
                 print("Declenchement du repere {} : {}".format(phase + 1, source))
+                if transition_reporter is not None:
+                    transition_reporter(phase + 1, source, median_height - distance_threshold, optical_margin)
 
                 if phase == self.BEFORE_RELEASE:
                     self._run_start_actions()

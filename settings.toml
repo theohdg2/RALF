@@ -28,7 +28,7 @@ ERROR_RESET_HOLD_S = 2
 DEVELOPMENT_MODE_HOLD_S = 2
 
 # Détection optique des deux scotchs noirs.
-TAPE_ORDER = "white_black"  # black_white pour inverser, contrast pour le mode historique
+TAPE_ORDER = "black_white"  # white_black pour inverser, contrast pour le mode historique
 BRIGHTNESS_RISE_DETECTION = 20
 BRIGHTNESS_DROP_DETECTION = 30
 BRIGHTNESS_SAMPLES = 20

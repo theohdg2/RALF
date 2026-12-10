@@ -1,6 +1,6 @@
 # R.A.L.F. — Robot autonome de largage forestier
 
-R.A.L.F. descend le long d’un câble incliné. Trois repères matérialisent l’ouverture de la trappe, sa fermeture et l’arrêt du moteur. Dans le sens de la descente, chacun mesure **6 cm le long du câble**, avec **3 cm de blanc suivis de 3 cm de noir**.
+R.A.L.F. descend le long d’un câble incliné. Trois repères matérialisent l’ouverture de la trappe, sa fermeture et l’arrêt du moteur. Dans le sens de la descente, chacun mesure **6 cm le long du câble**, avec **3 cm de noir suivis de 3 cm de blanc**.
 
 - **Matériel :** Raspberry Pi Pico H + WuKong 2040, moteur CC, servo de trappe, capteur ultrasonique DFRobot URM09, capteur analogique de luminosité, bouton, NeoPixels et buzzer.
 - **Logiciel embarqué :** CircuitPython. `code.py` démarre le robot et `intelligence.py` gère les trois phases de déplacement.
@@ -17,7 +17,7 @@ R.A.L.F. descend le long d’un câble incliné. Trois repères matérialisent l
 
 Au deuxième repère, le robot ferme la trappe et poursuit sa descente jusqu’au troisième repère ou à la hauteur d’arrêt programmée.
 
-La détection optique confirme les deux bandes selon `TAPE_ORDER`. Le fichier `settings.toml` permet de choisir **blanc puis noir** (réglage livré), **noir puis blanc** ou le contraste simple historique. Le blanc doit dépasser la hausse relative réglée et le noir la baisse relative réglée. Les clés `START_TRIGGER_MODE`, `END_TRIGGER_MODE` et `STOP_TRIGGER_MODE` dans `settings.toml` sélectionnent les ultrasons (`distance`), la luminosité (`light`), le premier seuil confirmé (`both`) ou la validation des deux seuils au même tour (`dual`). En mode `dual`, sous la fenêtre optique, le seuil ultrasonique déclenche le secours. En mode `light`, dépasser la fenêtre sans confirmation provoque un arrêt de sécurité.
+La détection optique confirme les deux bandes selon `TAPE_ORDER`. Le fichier `settings.toml` permet de choisir **noir puis blanc** (réglage livré), **blanc puis noir** ou le contraste simple historique. Le blanc doit dépasser la hausse relative réglée et le noir la baisse relative réglée. Les clés `START_TRIGGER_MODE`, `END_TRIGGER_MODE` et `STOP_TRIGGER_MODE` dans `settings.toml` sélectionnent les ultrasons (`distance`), la luminosité (`light`), le premier seuil confirmé (`both`) ou la validation des deux seuils au même tour (`dual`). En mode `dual`, sous la fenêtre optique, le seuil ultrasonique déclenche le secours. En mode `light`, dépasser la fenêtre sans confirmation provoque un arrêt de sécurité.
 
 ### Mode développement
 
@@ -116,7 +116,7 @@ Sous Windows, si `python` ne fonctionne pas :
 py -m unittest discover -s tests -v
 ```
 
-La suite compte 38 tests et signale quatre échecs d’assertion et trois erreurs. Voir [le diagnostic des tests](docs/intelligence.md#5-tester-sans-le-robot).
+Les 39 tests passent, dont la séquence optique, la calibration du servo et la reproductibilité du simulateur.
 
 ## Simulations à trois repères
 
@@ -124,7 +124,7 @@ Le fichier **`simulation.py` exécute la classe réelle `Intelligence`** de `int
 avec un faux capteur ultrasonique, un faux capteur lumineux, un moteur et une horloge simulés.
 Il ne reproduit donc pas manuellement une deuxième version de l'algorithme.
 
-Le simulateur prévoit un CSV par campagne, avec une ligne par seed, et un fichier `*.summary.json`. La collecte des hauteurs d’action présente une erreur qui peut interrompre l’exécution avant l’écriture de ces fichiers. Voir [l’état du simulateur et les campagnes archivées](docs/simulations.md).
+Le simulateur produit un CSV par campagne et un bilan JSON. Voir [les campagnes archivées](docs/simulations.md).
 
 ### Paramètres du simulateur
 

@@ -167,7 +167,8 @@ class IntelligenceTests(unittest.TestCase):
                     return 20
             return 60
 
-        engine, _, height, _, _ = load_module(steps, brightness_fn=brightness)
+        engine, _, height, _, _ = load_module(steps, brightness_fn=brightness,
+                                           overrides={"TAPE_ORDER": "white_black"})
         transitions = []
         for action in ("start", "end", "stop"):
             setattr(engine, "_run_" + action + "_actions",
@@ -186,7 +187,8 @@ class IntelligenceTests(unittest.TestCase):
                         return second
                     return 60
 
-                engine, _, height, _, _ = load_module(steps, brightness_fn=brightness)
+                engine, _, height, _, _ = load_module(steps, brightness_fn=brightness,
+                                                   overrides={"TAPE_ORDER": "white_black"})
                 self.assertTrue(engine.run_intelligence())
                 self.assertLessEqual(height.heights[-1], 5)
 

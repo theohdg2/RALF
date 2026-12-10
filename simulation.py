@@ -141,7 +141,7 @@ class SimEnvironment:
         self.height = sim.initial_height_cm
         self.t = 0.0
         self.motor = 0.0
-        self.trap = 0.0
+        self.trap = 90
         self.events = []
         self.readings = 0
         self.no_echo = 0
@@ -222,25 +222,18 @@ class Simulator:
         self.current = env
         engine = self.engine_module.Intelligence(env.distance_sensor, env.brightness_sensor)
         output = io.StringIO()
+        transition_heights = {}
+
+        def record_transition(marker, *_):
+            if marker in (1, 2, 3):
+                transition_heights[marker] = env.height
+
         with contextlib.redirect_stdout(output):
-            success = engine.run_intelligence()
+            success = engine.run_intelligence(transition_reporter=record_transition)
 
-        start = end = stop_height = None
-        # Événements physiques : trappe ouverte au premier, fermée au deuxième,
-        # premier ordre stop au troisième. Le finally ajoute un second stop.
-        opened = False
-        for kind, value, height, timestamp in env.events:
-            if kind == "trap" and value != 0 and start is None:
-                start = height
-                opened = True
-            elif kind == "trap" and value == 0 and opened and end is None:
-                end = height
-            elif kind == "stop" and stop_height is None:
-                stop_height = height
-
-        # Un arrêt d'urgence en cours de mission n'est pas un repère validé.
-        if not success:
-            stop_height = None
+        start = transition_heights.get(1)
+        end = transition_heights.get(2)
+        stop_height = transition_heights.get(3) if success else None
         status = "OK" if success else "EMERGENCY"
         if success is None:
             status = "REFUSED"
@@ -310,10 +303,8 @@ def summarize(rows, config):
     def within(r, limit):
         return all(isinstance(r[k], (int, float)) and abs(r[k]) <= limit
                    for k in ("start_error_cm", "end_error_cm", "stop_error_cm"))
-    on_marker = None if config.final_marker == "none" else sum(all(
-        abs(r[k]) <= config.marker_half_width_cm
-        for k in ("start_error_cm", "end_error_cm", "stop_error_cm")
-    ) for r in good)
+    on_marker = (None if config.final_marker == "none"
+                 else sum(within(r, config.marker_half_width_cm) for r in good))
     summary = {
         "count": count,
         "completed": len(good),

@@ -20,7 +20,7 @@ MOTOR_POWER_BEFORE_RELEASE = supervisor.get_setting("MOTOR_POWER_BEFORE_RELEASE"
 MOTOR_POWER_DURING_RELEASE = supervisor.get_setting("MOTOR_POWER_DURING_RELEASE", 100)
 MOTOR_POWER_AFTER_RELEASE = supervisor.get_setting("MOTOR_POWER_AFTER_RELEASE", 100)
 
-TAPE_ORDER = supervisor.get_setting("TAPE_ORDER", "white_black")
+TAPE_ORDER = supervisor.get_setting("TAPE_ORDER", "black_white")
 BRIGHTNESS_RISE_DETECTION = supervisor.get_setting("BRIGHTNESS_RISE_DETECTION", 20)
 BRIGHTNESS_DROP_DETECTION = supervisor.get_setting("BRIGHTNESS_DROP_DETECTION", 30)
 STOP_BRIGHTNESS_CHANGE_PERCENT = supervisor.get_setting("STOP_BRIGHTNESS_CHANGE_PERCENT", 20)

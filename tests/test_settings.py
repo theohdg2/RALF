@@ -63,6 +63,15 @@ class SettingsTests(unittest.TestCase):
         self.assertIs(settings["start_button"].pin, board.GP28)
         self.assertIs(settings["brightness_sensor"].pin, board.GP26)
 
+    def test_tape_order_defaults_to_black_then_white(self):
+        with (ROOT / "settings.toml").open("rb") as config:
+            values = tomllib.load(config)
+        self.assertEqual(values["TAPE_ORDER"], "black_white")
+        for overrides, expected in (({}, "black_white"), ({"TAPE_ORDER": "white_black"}, "white_black")):
+            with self.subTest(overrides=overrides):
+                _, settings = self.initialize_peripherals(overrides)
+                self.assertEqual(settings["TAPE_ORDER"], expected)
+
     def test_custom_pins_reach_peripheral_constructors(self):
         board, settings = self.initialize_peripherals({
             "TRAPDOOR_GP": 6, "START_BUTTON_GP": 27, "BRIGHTNESS_SENSOR_GP": 28,
