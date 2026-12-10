@@ -29,7 +29,7 @@ Lors de chaque transition de mission, le port série indique si le seuil ultraso
 
 ### Télémétrie et commandes UART
 
-Voir la [documentation de la télémétrie](docs/telemtrie.md) pour le câblage, les trames UART et les exports. Le tableau de bord passe par le relais Cloudflare en WSS après connexion de l’ESP32 à eduroam.
+Voir la [documentation de la télémétrie](docs/telemetry.md) pour le câblage, les trames UART et les exports. Le tableau de bord passe par le relais Cloudflare en WSS après connexion de l’ESP32 à eduroam.
 
 Le moniteur série affiche l’état des connexions Wi-Fi et WSS à 115200 bauds sur l’USB natif de l’ESP32 et sur le port USB–UART utilisé pour le téléversement.
 
@@ -56,7 +56,7 @@ L’ESP enregistre jusqu’à 2 048 lignes pour la dernière mission, en DEV com
 
 Sous Windows, `migration.bat` copie les fichiers vers `D:\`. Vérifier que ce lecteur correspond au volume `CIRCUITPY` ou adapter la destination du script. Les bibliothèques de `lib/` sont à copier lors de l’installation initiale. Pour les essais UART sur banc, sauvegarder le programme de mission et copier `code_demo.py` sous le nom `code.py` sur le Pico.
 
-Suivre ensuite le [guide de télémétrie](docs/telemtrie.md#câblage-et-installation) pour câbler et flasher l’ESP32-S3, déployer le Worker Cloudflare et ouvrir le tableau de bord. Le Pico échange des trames UART avec l’ESP32, qui se connecte au relais via eduroam et WSS.
+Suivre ensuite le [guide de télémétrie](docs/telemetry.md#câblage-et-installation) pour câbler et flasher l’ESP32-S3, déployer le Worker Cloudflare et ouvrir le tableau de bord. Le Pico échange des trames UART avec l’ESP32, qui se connecte au relais via eduroam et WSS.
 
 ### Brochage
 
