@@ -4,9 +4,8 @@
 
 `simulation.py` charge la classe `Intelligence` et exécute les seeds en série. Sans `--settings`, il part de 255 cm et remplace les cibles du TOML par 185, 165 et 140 cm. Avec `--settings`, il conserve les cibles du fichier indiqué. Le modèle simule un ruban sombre à chacun des deux premiers repères et un troisième ruban clair par défaut (`bright`, `dark` ou `none`). La demi-largeur verticale par ruban est de 0,6 cm par défaut. Sur le parcours physique, chacun des trois repères, y compris celui d’arrêt, mesure 6 cm le long du câble. Le robot rencontre 3 cm de blanc, puis 3 cm de noir. Le modèle par défaut utilise un seul ruban par repère et ne représente donc pas cette succession.
 
-La collecte des événements attend une fermeture à 0°, alors que le programme embarqué commande 90°. Une ligne `OK` peut donc présenter un `end_cm` vide. Pour un parcours avec ruban final, le calcul du score sur ruban appelle `abs()` sur l’erreur vide et peut interrompre la campagne avant l’écriture du CSV et du JSON. Le double du buzzer fournit `INIT_ERROR`. La comparaison série/parallèle reste bloquée par la collecte des hauteurs d’action.
+Le simulateur enregistre les transitions validées par le contrôleur. Une fermeture de sécurité sans transition ne compte plus comme une fermeture au deuxième repère.
 
-La seed `0` du profil standard reproduit ce défaut. La descente retourne `OK`, laisse `end_cm` vide et le calcul du bilan lève `TypeError`.
 
 Le simulateur classe un départ refusé par le contrôle de hauteur en `REFUSED` et le compte séparément des arrêts d’urgence. La hauteur du modèle représente celle du câble. Si le TOML fournit un décalage vertical sous le câble, le faux capteur en tient compte avant que le contrôleur ne convertisse la lecture. Les tableaux qui suivent décrivent les sorties archivées. Le changement de cadence et la fenêtre optique d’arrêt de ±2 cm de la version embarquée actuelle restent à évaluer dans une future campagne.
 
@@ -59,7 +58,7 @@ Les **27 arrêts de sécurité** ont été reproduits avant l’ouverture de la 
 
 Sources de la campagne : [CSV des 500 000 descentes](../results/standard_500k_255_185_165_140.csv) et [bilan JSON avec les paramètres complets](../results/standard_500k_255_185_165_140.summary.json).
 
-Commande de référence pour une version compatible avec cette campagne. Avec le simulateur décrit ci-dessus, le calcul du bilan peut échouer même si les hauteurs correspondent.
+Commande historique de la campagne, à exécuter avec la version correspondante du simulateur.
 
 ```powershell
 python simulation.py --count 500000 --seed 0 --profile standard --output results/replay_standard_500k_255_185_165_140.csv

@@ -46,7 +46,7 @@ const char PAGE[] PROGMEM = R"HTML(
 <label>Marge de secours (cm)<input name="security_leeway" type="number" min="0.01" max="10" step="any" required></label>
 <label>Demi-fenêtre optique début et fin (cm)<input name="brightness_detection_window" type="number" min="0.01" max="10" step="any" required></label>
 <label>Demi-fenêtre optique arrêt (cm)<input name="stop_brightness_detection_window" type="number" min="0.01" max="10" step="any" required></label>
-<label>Ordre des scotchs<select name="tape_order"><option value="white_black">Blanc puis noir</option><option value="black_white">Noir puis blanc</option><option value="contrast">Contraste simple (historique)</option></select></label>
+<label>Ordre des scotchs<select name="tape_order"><option value="black_white" selected>Noir puis blanc</option><option value="white_black">Blanc puis noir</option><option value="contrast">Contraste simple (historique)</option></select></label>
 <label>Hausse de luminosité du blanc (%)<input name="brightness_rise_detection" type="number" min="0.01" max="100" step="any" required></label>
 <label>Baisse de luminosité du noir (%)<input name="brightness_drop_detection" type="number" min="0.01" max="100" step="any" required></label>
 <label>Contraste à l’arrêt, mode historique (%)<input name="stop_brightness_change_percent" type="number" min="0.01" max="100" step="any" required></label>

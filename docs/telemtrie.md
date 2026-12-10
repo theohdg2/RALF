@@ -42,7 +42,7 @@ Le Pico démarre en **PROD**. Le tableau de bord et un appui long au repos perme
 | `trapdoor` | Commande la trappe au repos. Sans champ `angle`, le Pico utilise l’ouverture configurée. Le curseur ajoute 90° avant l’envoi. |
 | `mission_settings` | Applique les réglages transmis dans `settings` si le lot est valide et que le robot est au repos. |
 
-Le formulaire regroupe les cibles, les quatre puissances PWM, les réglages d’armement, le décalage du capteur et les paramètres optiques. La source est réglable par repère : ultrasons seuls, luminosité seule, premier capteur confirmé ou validation des deux. L’ordre optique est réglable entre blanc puis noir et noir puis blanc. Le contraste simple historique est aussi disponible. Les changements faits depuis le formulaire restent actifs jusqu’au redémarrage du Pico. Les valeurs permanentes se règlent dans `settings.toml`.
+Le formulaire regroupe les cibles, les quatre puissances PWM, les réglages d’armement, le décalage du capteur et les paramètres optiques. La source est réglable par repère : ultrasons seuls, luminosité seule, premier capteur confirmé ou validation des deux. L’ordre optique est réglé par défaut sur noir puis blanc et peut être inversé depuis le tableau de bord. Le contraste simple historique est aussi disponible. Les changements faits depuis le formulaire restent actifs jusqu’au redémarrage du Pico. Les valeurs permanentes se règlent dans `settings.toml`.
 
 ## Protocole UART
 
