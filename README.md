@@ -19,6 +19,8 @@ Au deuxième repère, le robot ferme la trappe et poursuit sa descente jusqu’a
 
 La détection optique confirme les deux bandes selon `TAPE_ORDER`. Le tableau de bord permet de choisir **noir puis blanc** (réglage livré), **blanc puis noir** ou le contraste simple historique. Le blanc doit dépasser la hausse relative réglée et le noir la baisse relative réglée. La source est réglable séparément pour les trois repères.
 
+La luminosité augmente quand la lecture brute du LDR baisse. Sur l’échelle de 0 à 4095, un blanc autour de 100 correspond à 97,6 % et un noir autour de 3000 à 26,7 %.
+
 ### Mode développement
 
 Au repos, maintiens le bouton de démarrage environ 2 s pour basculer entre développement et production. La bascule se produit dès que le délai est atteint. Relâche ensuite le bouton avant un nouvel appui. La durée se règle avec `DEVELOPMENT_MODE_HOLD_S`. La LED d’attente est cyan en développement et bleue en production. Le buzzer joue `BT_CONNECTED` en entrant en développement et `BT_DISCONNECTED` en revenant en production. Un appui court demande le départ au relâchement. Le moteur attend trois mesures ultrasoniques cohérentes au-dessus de la fenêtre du premier repère. Si elles ne sont pas confirmées sous `START_VALIDATION_TIMEOUT_S` (1 s), le robot revient en attente.

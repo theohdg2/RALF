@@ -1,6 +1,7 @@
 import time
 
 import settings
+from ldr import brightness_percent
 from settings import *
 from wumons import Sensor, i2c
 
@@ -131,7 +132,7 @@ def get_brightness(test_mode: bool = False) -> float | None:
     if test_mode:
         import simulation
         return simulation.get_brightness()
-    return brightness_sensor.get_value() / 65535 * 100
+    return brightness_percent(brightness_sensor.get_value())
 
 
 def read_sensor_snapshot(test_mode: bool = False):

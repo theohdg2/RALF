@@ -64,6 +64,8 @@ Pour chaque phase, le robot collecte des lectures lumineuses en amont et fige le
 
 Les secours pour l’ouverture et la fermeture se déclenchent à la hauteur cible moins `SECURITY_LEEWAY`. Pour l’arrêt, le secours se déclenche dès que la médiane atteint `STOP_PROPAGATION_HEIGHT`. Le réglage historique `DISTANCE_ONLY` désactive la détection optique du troisième repère quand `STOP_TRIGGER_MODE` est absent.
 
+CircuitPython présente les lectures du convertisseur 12 bits du Pico sur 16 bits. Le programme récupère la valeur brute de 0 à 4095, puis calcule `100 × (4095 − brut) / 4095`. Les valeurs indiquées pour les rubans, environ 100 pour le blanc et 3000 pour le noir, servent de repères. La détection utilise les seuils relatifs à la luminosité du câble.
+
 La largeur des rubans se mesure le long du câble. La fenêtre optique s’exprime en hauteur ultrasonique. Le nombre de lectures disponibles sur un repère dépend de sa largeur, de la pente, de la vitesse et de la cadence des capteurs.
 
 Lors de chaque transition de mission, le port série indique si le seuil ultrasonique, la luminosité ou les deux ont déclenché l’action.

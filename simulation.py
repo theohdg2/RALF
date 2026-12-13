@@ -129,7 +129,7 @@ class FakeBrightness:
             e.brightness_outliers += 1
             brightness = e.rng.uniform(0, 100)
         brightness = max(0.0, min(100.0, brightness))
-        return round(brightness * 65535 / 100)
+        return round((100 - brightness) * 4095 / 100) << 4
 
 
 class SimEnvironment:

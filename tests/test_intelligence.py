@@ -6,6 +6,7 @@ import pathlib
 import sys
 import types
 import unittest
+from ldr import brightness_percent
 
 BASE = pathlib.Path(__file__).resolve().parents[1]
 
@@ -28,7 +29,7 @@ class FakeSensor:
     def get_value(self):
         if self.distance is None:
             return 0
-        return round(self.distance.brightness / 100 * 65535)
+        return round((100 - self.distance.brightness) * 4095 / 100) << 4
 
 
 class FakeDistance:
@@ -206,8 +207,15 @@ class IntelligenceTests(unittest.TestCase):
                 self.assertTrue(engine.run_intelligence())
                 self.assertLessEqual(height.heights[-1], 5)
 
+    def test_ldr_conversion_at_adc_limits_and_tape_readings(self):
+        self.assertEqual(brightness_percent(0), 100)
+        self.assertEqual(brightness_percent(65535), 0)
+        self.assertAlmostEqual(brightness_percent(100 << 4), 97.56, places=2)
+        self.assertAlmostEqual(brightness_percent(3000 << 4), 26.74, places=2)
+
     def test_tape_sequence_accepts_either_configured_order_at_all_markers(self):
-        for order, colors in (("white_black", (90, 20)), ("black_white", (20, 90))):
+
+        for order, colors in (("white_black", (97.56, 26.74)), ("black_white", (26.74, 97.56))):
             with self.subTest(order=order):
                 readings = [round(60 - i * 0.1, 1) for i in range(580)]
 

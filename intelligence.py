@@ -7,6 +7,7 @@ colorimétrique du troisième ruban.
 """
 
 import time
+from ldr import brightness_percent
 
 from utils import (
     AvailableMusics,
@@ -226,7 +227,7 @@ class Intelligence:
         return isinstance(brightness, (int, float)) and not isinstance(brightness, bool) and 0 <= brightness <= 100
 
     def _read_brightness(self):
-        return self.brightness_sensor.get_value() * 100 / 65535
+        return brightness_percent(self.brightness_sensor.get_value())
 
     def _run_start_actions(self, should_stop=None):
         print("Premier repere : ouverture de la trappe.")
