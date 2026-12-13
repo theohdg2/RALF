@@ -1,18 +1,23 @@
-# Positions en cm, à remplacer par les altitudes réelles du parcours.
+# Paramètres de mission (hauteur et angle d'ouverture)
+# Hauteurs en cm au-dessus du sol. Angle d’ouverture en degrés.
 START_PROPAGATION_HEIGHT = 80  # Premier scotch noir : ouverture de la trappe
 END_PROPAGATION_HEIGHT = 50    # Deuxieme scotch noir : fermeture de la trappe
 STOP_PROPAGATION_HEIGHT = 30   # EXEMPLE PROVISOIRE : troisieme repere / arret
+TRAPDOOR_OPEN_ANGLE = 135
 
-# Port moteur de la WuKong 2040.
-MOTOR_PORT = "M2"  # M1 : GP20/GP21, M2 : GP10/GP11, M3 : GP14/GP15, M4 : GP12/GP13
-
-# Puissances PWM des 3 phases, entre 1 et 100 %.
-# 100 % conserve le comportement précédent ; réduire avant les essais physiques.
+# Puissances des moteurs
+# Commandes PWM en pourcentage.
 MOTOR_POWER_BEFORE_RELEASE = 100  # Avant le premier scotch : trappe fermee
 MOTOR_POWER_DURING_RELEASE = 100  # Entre le 1er et le 2e : trappe ouverte
 MOTOR_POWER_AFTER_RELEASE = 100  # Entre le 2e et le 3e : trappe fermee
 
-# Sécurité du déplacement.
+# Broches
+MOTOR_PORT = "M2"  # M1 : GP20/GP21, M2 : GP10/GP11, M3 : GP14/GP15, M4 : GP12/GP13
+TRAPDOOR_GP = 3
+START_BUTTON_GP = 28
+BRIGHTNESS_SENSOR_GP = 26
+
+# Sécurité
 SENSOR_BELOW_CABLE_CM = 16  # Decalage vertical entre le cable et le capteur
 SECURITY_LEEWAY = 1
 MAX_INVALID_READINGS = 8
@@ -23,7 +28,7 @@ SENSOR_READ_INTERVAL_S = 0.005
 MAX_RUN_TIME_S = 300
 ERROR_RESET_HOLD_S = 2
 
-# Détection optique des deux scotchs noirs.
+# Validation optique des repères.
 BRIGHTNESS_RISE_DETECTION = 20
 BRIGHTNESS_DROP_DETECTION = 30
 BRIGHTNESS_SAMPLES = 20
@@ -31,11 +36,3 @@ BRIGHTNESS_CONFIRM_SAMPLES = 2
 MIN_BRIGHTNESS_SAMPLES = 5
 BRIGHTNESS_DETECTION_WINDOW = 1
 STOP_BRIGHTNESS_DETECTION_WINDOW = 2
-
-# Broches du Pico H, exprimées en numéros GPIO (1 pour GP1).
-TRAPDOOR_GP = 3
-START_BUTTON_GP = 28
-BRIGHTNESS_SENSOR_GP = 26
-
-# Trappe.
-TRAPDOOR_OPEN_ANGLE = 135
