@@ -45,14 +45,13 @@ class FakeDistance:
         return h
 
 
-def load_module(readings, brightness_fn=None, *, mode="CONTRAST_OR_DISTANCE", overrides=None):
+def load_module(readings, brightness_fn=None, *, overrides=None):
     settings = types.SimpleNamespace(
         START_PROPAGATION_HEIGHT=20, END_PROPAGATION_HEIGHT=10,
         STOP_PROPAGATION_HEIGHT=5, SECURITY_LEEWAY=1,
         MOTOR_POWER_BEFORE_RELEASE=37, MOTOR_POWER_DURING_RELEASE=61,
         MOTOR_POWER_AFTER_RELEASE=23,
-        BRIGHTNESS_DROP_DETECTION=30, STOP_BRIGHTNESS_CHANGE_PERCENT=20,
-        STOP_DETECTION_MODE=mode, MAX_INVALID_READINGS=8,
+        BRIGHTNESS_DROP_DETECTION=30, MAX_INVALID_READINGS=8,
         DISTANCE_SAMPLES=3, MAX_HEIGHT_CHANGE_CM_PER_READING=2,
         MAX_MEDIAN_JUMP_CM=4, BRIGHTNESS_SAMPLES=20,
         BRIGHTNESS_CONFIRM_SAMPLES=2, MIN_BRIGHTNESS_SAMPLES=5,
@@ -141,147 +140,56 @@ class IntelligenceTests(unittest.TestCase):
         self.assertTrue(any(v <= 5 for v in height.heights if isinstance(v, int)))
         self.assertLess(height.heights[-1], 10)
 
-    def test_white_then_black_triggers_each_action_before_distance_fallback(self):
+    def test_fixed_order_and_dual_validation_at_all_markers(self):
+        for black_first in (True, False):
+            with self.subTest(black_first=black_first):
+                steps = [round(60 - i * 0.1, 1) for i in range(580)]
+
+                def brightness(height):
+                    for target in (20, 10, 5):
+                        if target + 0.5 <= height <= target + 0.8:
+                            return 20 if black_first else 90
+                        if target - 1.2 <= height <= target + 0.1:
+                            return 90 if black_first else 20
+                    return 60
+
+                engine, _, _, _, _ = load_module(steps, brightness_fn=brightness)
+                transitions = []
+                self.assertTrue(engine.run_intelligence(
+                    transition_reporter=lambda *details: transitions.append(details)))
+                self.assertEqual([event[0] for event in transitions], [1, 2, 3])
+                self.assertEqual([event[1] for event in transitions], [
+                    "ultrasons et luminosite" if black_first
+                    else "secours ultrasons : validation optique absente"
+                ] * 3)
+                self.assertTrue(all(event[2] <= 0 for event in transitions))
+                if black_first:
+                    self.assertTrue(all(event[3] >= 0 for event in transitions))
+
+    def test_optical_confirmation_alone_waits_for_ultrasonic_threshold(self):
         steps = [round(60 - i * 0.1, 1) for i in range(580)]
 
-        def brightness(h):
-            for target in (20, 10, 5):
-                if target + 0.4 <= h <= target + 0.8:
-                    return 90
-                if target <= h < target + 0.4:
-                    return 20
+        def brightness(height):
+            if 20.5 <= height <= 20.8:
+                return 20
+            if 19.8 <= height <= 20.4:
+                return 90
             return 60
 
-        engine, _, height, _, _ = load_module(steps, brightness_fn=brightness,
-                                           overrides={"TAPE_ORDER": "white_black"})
+        engine, _, _, _, _ = load_module(steps, brightness_fn=brightness)
         transitions = []
-        for action in ("start", "end", "stop"):
-            setattr(engine, "_run_" + action + "_actions",
-                    lambda: transitions.append(height.heights[-1]))
-        self.assertTrue(engine.run_intelligence())
-        self.assertEqual(transitions, [20.2, 10.2, 5.2])
+        self.assertTrue(engine.run_intelligence(
+            transition_reporter=lambda *details: transitions.append(details)))
+        self.assertEqual(transitions[0][1], "secours ultrasons : validation optique absente")
+        self.assertLess(transitions[0][2], 0)
 
-    def test_isolated_or_reversed_contrast_reaches_distance_fallback(self):
-        steps = [round(60 - i * 0.1, 1) for i in range(580)]
-        for first, second in ((60, 20), (90, 60), (20, 90)):
-            with self.subTest(first=first, second=second):
-                def brightness(h):
-                    if 5.5 <= h <= 5.8:
-                        return first
-                    if 5.1 <= h < 5.5:
-                        return second
-                    return 60
-
-                engine, _, height, _, _ = load_module(steps, brightness_fn=brightness,
-                                                   overrides={"TAPE_ORDER": "white_black"})
-                self.assertTrue(engine.run_intelligence())
-                self.assertLessEqual(height.heights[-1], 5)
-
-    def test_tape_sequence_accepts_either_configured_order_at_all_markers(self):
-        for order, colors in (("white_black", (90, 20)), ("black_white", (20, 90))):
-            with self.subTest(order=order):
-                readings = [round(60 - i * 0.1, 1) for i in range(580)]
-
-                def brightness(h):
-                    for target in (20, 10, 5):
-                        if target + 0.5 <= h <= target + 0.8:
-                            return colors[0]
-                        if target + 0.1 <= h <= target + 0.4:
-                            return colors[1]
-                    return 60
-
-                for configured, expected in ((order, True), (
-                        "black_white" if order == "white_black" else "white_black", False)):
-                    engine, _, _, _, _ = load_module(
-                        readings, brightness_fn=brightness,
-                        overrides={"TAPE_ORDER": configured, "START_TRIGGER_MODE": "light",
-                                   "END_TRIGGER_MODE": "light", "STOP_TRIGGER_MODE": "light"})
-                    output = io.StringIO()
-                    with contextlib.redirect_stdout(output):
-                        self.assertEqual(engine.run_intelligence(), expected)
-                    self.assertEqual(output.getvalue().count(" : luminosite uniquement"),
-                                     3 if expected else 0)
-
-    def test_dual_mode_waits_for_both_conditions_or_falls_back_after_window(self):
-        for contrast in (True, False):
-            with self.subTest(contrast=contrast):
-                steps = [round(60 - i * 0.1, 1) for i in range(580)]
-                engine, log, height, _, _ = load_module(
-                    steps, brightness_fn=lambda h: 90 if contrast and h <= 5.9 else 60,
-                    overrides={"STOP_TRIGGER_MODE": "dual"})
-                output = io.StringIO()
-                with contextlib.redirect_stdout(output):
-                    self.assertTrue(engine.run_intelligence())
-                if contrast:
-                    self.assertIn("repere 3 : ultrasons et luminosite", output.getvalue())
-                    self.assertEqual(height.heights[-1], 4.9)
-                else:
-                    self.assertIn("repere 3 : secours ultrasons : validation optique absente",
-                                  output.getvalue())
-                    self.assertLess(height.heights[-1], 4)
-                    self.assertNotIn(("error_leds", None), log)
-
-    def test_dual_mode_rejects_non_overlapping_threshold_and_window(self):
+    def test_dual_validation_rejects_non_overlapping_threshold_and_window(self):
         with self.assertRaisesRegex(ValueError, "SECURITY_LEEWAY"):
-            load_module([60], overrides={"START_TRIGGER_MODE": "dual", "SECURITY_LEEWAY": 2})
-
-    def test_light_only_stop_ignores_distance_threshold(self):
-        steps = [round(60 - i * 0.1, 1) for i in range(580)]
-        engine, _, height, _, _ = load_module(
-            steps, brightness_fn=lambda h: 90 if h <= 4.8 else 60,
-            overrides={"STOP_TRIGGER_MODE": "light"})
-        output = io.StringIO()
-        with contextlib.redirect_stdout(output):
-            self.assertTrue(engine.run_intelligence())
-        self.assertIn("repere 3 : luminosite uniquement", output.getvalue())
-        self.assertLess(height.heights[-1], 5)
-
-    def test_missing_optical_marker_aborts_without_advancing_phase(self):
-        engine, log, _, _, _ = load_module(
-            range(60, -1, -1), overrides={"START_TRIGGER_MODE": "light"})
-        output = io.StringIO()
-        with contextlib.redirect_stdout(output):
-            self.assertFalse(engine.run_intelligence())
-        self.assertNotIn("Declenchement du repere", output.getvalue())
-        self.assertEqual([power for action, power in log if action == "motor"], [37])
-        self.assertIn(("error_leds", None), log)
-
-    def test_reports_trigger_source_for_final_marker(self):
-        for bright_height, source in (
-            (0, "ultrasons uniquement"),
-            (5.9, "luminosite uniquement"),
-            (5.0, "ultrasons et luminosite"),
-        ):
-            with self.subTest(source=source):
-                steps = [round(60 - i * 0.1, 1) for i in range(580)]
-                engine, _, _, _, _ = load_module(
-                    steps, brightness_fn=lambda h: 90 if h <= bright_height else 60)
-                output = io.StringIO()
-                with contextlib.redirect_stdout(output):
-                    self.assertTrue(engine.run_intelligence())
-                self.assertIn("Declenchement du repere 3 : " + source, output.getvalue())
-
-    def test_wider_stop_window_freezes_reference_before_old_window(self):
-        steps = [round(60 - i * 0.1, 1) for i in range(580)]
-        engine, _, height, _, _ = load_module(
-            steps, brightness_fn=lambda h: 90 if 6.5 <= h <= 6.9 else 60,
-            overrides={"STOP_BRIGHTNESS_DETECTION_WINDOW": 2})
-        output = io.StringIO()
-        with contextlib.redirect_stdout(output):
-            self.assertTrue(engine.run_intelligence())
-        self.assertIn("Declenchement du repere 3 : luminosite uniquement", output.getvalue())
-        self.assertEqual(height.heights[-1], 6.8)
+            load_module([60], overrides={"SECURITY_LEEWAY": 2})
 
     def test_overlapping_stop_window_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "STOP_BRIGHTNESS_DETECTION_WINDOW"):
             load_module([60], overrides={"STOP_BRIGHTNESS_DETECTION_WINDOW": 4})
-
-    def test_no_contrast_mode_stops_at_height(self):
-        steps = [round(60 - i * 0.1, 1) for i in range(600)]
-        engine, log, height, _, _ = load_module(steps, mode="DISTANCE_ONLY")
-        self.assertTrue(engine.run_intelligence())
-        self.assertLessEqual(height.heights[-1], 5)
-        self.assertIn(("motor", 23), log)
 
     def test_invalid_sensor_samples_force_emergency(self):
         readings = [60, 59, 58] + [-1] * 10
@@ -322,10 +230,6 @@ class IntelligenceTests(unittest.TestCase):
     def test_bad_height_order_refused(self):
         with self.assertRaises(ValueError):
             load_module([60] * 20, overrides={"STOP_PROPAGATION_HEIGHT": 12})
-
-    def test_invalid_stop_mode_refused(self):
-        with self.assertRaises(ValueError):
-            load_module([60] * 20, mode="COLOR_SENSOR")
 
     def test_timeout_stops_motor(self):
         engine, log, _, _, _ = load_module([60]*150, overrides={"MAX_RUN_TIME_S": 0.5})

@@ -32,7 +32,7 @@ flowchart TD
     F -. Incident / dépassement de durée .-> S
 ```
 
-Les clés `START_TRIGGER_MODE`, `END_TRIGGER_MODE` et `STOP_TRIGGER_MODE` dans `settings.toml` sélectionnent les ultrasons (`distance`), la luminosité (`light`), le premier seuil confirmé (`both`) ou la validation des deux seuils au même tour (`dual`). En mode `dual`, sous la fenêtre optique, le seuil ultrasonique déclenche le secours. En mode `light`, dépasser la fenêtre sans confirmation provoque un arrêt de sécurité.
+La validation des trois repères combine la séquence optique noir puis blanc et le seuil ultrasonique au même tour. Sous la fenêtre optique, le seuil ultrasonique peut déclencher le secours.
 
 Avec `ARMING_END_OFFSET_CM = 0` par défaut, le robot applique la puissance d’approche dès la confirmation de la hauteur à l’arrêt. Un décalage positif permet d’utiliser la puissance d’armement jusqu’à la hauteur cible de début augmentée de ce décalage.
 
@@ -53,9 +53,9 @@ allowed_change = min(
 
 Le plafond évite une tolérance illimitée après plusieurs erreurs, sans garantir à lui seul une précision absolue. `MAX_MEDIAN_JUMP_CM` devra être confronté au déplacement réel entre lectures.
 
-Pour chaque phase, le robot collecte des lectures lumineuses en amont et fige leur moyenne lorsque la zone de calibration se termine, si `MIN_BRIGHTNESS_SAMPLES` est atteint. La détection optique s’effectue dans la fenêtre `±BRIGHTNESS_DETECTION_WINDOW` autour des deux premières cibles et `±STOP_BRIGHTNESS_DETECTION_WINDOW` autour de la dernière. La calibration du dernier repère cesse au plus tard à l’entrée dans sa fenêtre, à 32 cm avec les réglages actuels. Le secours ultrasonique reste à 30 cm. Avec `TAPE_ORDER` à `black_white` (par défaut) ou `white_black`, le Pico confirme chaque bande dans l’ordre choisi. Les seuils de hausse du blanc et de baisse du noir sont relatifs à la référence du câble. Il faut `BRIGHTNESS_CONFIRM_SAMPLES` lectures consécutives par bande. Une lecture qui ne remplit pas le seuil remet son compteur à zéro. Un rejet ultrasonique ou une sortie de fenêtre efface la séquence. Le mode historique `contrast` conserve le seuil de baisse aux deux premiers repères et le contraste absolu au dernier. Le filtre de distance conserve sa continuité entre les phases.
+Pour chaque phase, le robot collecte des lectures lumineuses en amont et fige leur moyenne lorsque la zone de calibration se termine, si `MIN_BRIGHTNESS_SAMPLES` est atteint. La détection optique s’effectue dans la fenêtre `±BRIGHTNESS_DETECTION_WINDOW` autour des deux premières cibles et `±STOP_BRIGHTNESS_DETECTION_WINDOW` autour de la dernière. La calibration du dernier repère cesse au plus tard à l’entrée dans sa fenêtre, à 32 cm avec les réglages actuels. Le secours ultrasonique reste à 30 cm. Le Pico confirme le noir puis le blanc. Les seuils de hausse du blanc et de baisse du noir sont relatifs à la référence du câble. Il faut `BRIGHTNESS_CONFIRM_SAMPLES` lectures consécutives par bande. Une lecture qui ne remplit pas le seuil remet son compteur à zéro. Un rejet ultrasonique ou une sortie de fenêtre efface la séquence. Le filtre de distance conserve sa continuité entre les phases.
 
-Les secours pour l’ouverture et la fermeture se déclenchent à la hauteur cible moins `SECURITY_LEEWAY`. Pour l’arrêt, le secours se déclenche dès que la médiane atteint `STOP_PROPAGATION_HEIGHT`. Le réglage historique `DISTANCE_ONLY` désactive la détection optique du troisième repère quand `STOP_TRIGGER_MODE` est absent.
+Les secours pour l’ouverture et la fermeture se déclenchent à la hauteur cible moins `SECURITY_LEEWAY`. Pour l’arrêt, le secours se déclenche dès que la médiane atteint `STOP_PROPAGATION_HEIGHT`.
 
 La largeur des rubans se mesure le long du câble. La fenêtre optique s’exprime en hauteur ultrasonique. Le nombre de lectures disponibles sur un repère dépend de sa largeur, de la pente, de la vitesse et de la cadence des capteurs.
 
@@ -102,6 +102,6 @@ Depuis la racine du dépôt, avec **Python 3.11 ou supérieur** :
 python -m unittest discover -s tests -v
 ```
 
-Les 37 tests passent, dont la séquence optique, la calibration du servo et la reproductibilité du simulateur.
+Les 29 tests passent, dont la séquence optique, la calibration du servo et la reproductibilité du simulateur.
 
 Pour l'installation et l'ensemble des paramètres, voir [README.md](../README.md). Les résultats des campagnes à deux et trois repères sont conservés dans [simulations.md](simulations.md).

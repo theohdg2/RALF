@@ -24,26 +24,13 @@ MAX_RUN_TIME_S = 300
 ERROR_RESET_HOLD_S = 2
 
 # Détection optique des deux scotchs noirs.
-TAPE_ORDER = "black_white"  # white_black pour inverser, contrast pour le mode historique
 BRIGHTNESS_RISE_DETECTION = 20
 BRIGHTNESS_DROP_DETECTION = 30
 BRIGHTNESS_SAMPLES = 20
 BRIGHTNESS_CONFIRM_SAMPLES = 2
 MIN_BRIGHTNESS_SAMPLES = 5
-# "distance" = ultrasons, "light" = luminosite, "both" = premier seuil confirme.
-# "dual" = validation des deux capteurs au meme tour.
-START_TRIGGER_MODE = "both"
-END_TRIGGER_MODE = "both"
-STOP_TRIGGER_MODE = "both"
 BRIGHTNESS_DETECTION_WINDOW = 1
 STOP_BRIGHTNESS_DETECTION_WINDOW = 2
-
-# Troisième scotch : couleur encore inconnue dans le BOSCARD.
-# CONTRAST_OR_DISTANCE : variation lumineuse près de la cible OU arrêt à la hauteur.
-# DISTANCE_ONLY : aucun déclenchement optique, arrêt à la hauteur de sécurité.
-# Une photorésistance ne peut pas identifier une couleur précise.
-STOP_DETECTION_MODE = "CONTRAST_OR_DISTANCE"
-STOP_BRIGHTNESS_CHANGE_PERCENT = 20  # À calibrer sur le véritable troisième ruban
 
 # Broches du Pico H, exprimées en numéros GPIO (1 pour GP1).
 TRAPDOOR_GP = 3

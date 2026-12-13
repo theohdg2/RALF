@@ -16,7 +16,7 @@ R.A.L.F. descend le long d’un câble incliné. Trois repères matérialisent l
 
 Au deuxième repère, le robot ferme la trappe et poursuit sa descente jusqu’au troisième repère ou à la hauteur d’arrêt programmée.
 
-La détection optique confirme les deux bandes selon `TAPE_ORDER`. Le fichier `settings.toml` permet de choisir **noir puis blanc** (réglage livré), **blanc puis noir** ou le contraste simple historique. Le blanc doit dépasser la hausse relative réglée et le noir la baisse relative réglée. Les clés `START_TRIGGER_MODE`, `END_TRIGGER_MODE` et `STOP_TRIGGER_MODE` dans `settings.toml` sélectionnent les ultrasons (`distance`), la luminosité (`light`), le premier seuil confirmé (`both`) ou la validation des deux seuils au même tour (`dual`). En mode `dual`, sous la fenêtre optique, le seuil ultrasonique déclenche le secours. En mode `light`, dépasser la fenêtre sans confirmation provoque un arrêt de sécurité.
+Chaque repère exige la confirmation optique **noir puis blanc** et le seuil ultrasonique au même tour. Sous la fenêtre optique, le seuil ultrasonique peut déclencher le secours.
 
 ### Départ
 
@@ -70,9 +70,6 @@ Les hauteurs saisies sont celles du câble au-dessus du sol. Le capteur est plac
 | `STOP_PROPAGATION_HEIGHT` | 30 cm | Troisième repère et hauteur d'arrêt |
 | `SECURITY_LEEWAY` | 1 cm | Secours ultrasonique sous les deux premiers repères |
 | `BRIGHTNESS_DROP_DETECTION` | 30 % | Baisse lumineuse requise aux deux premiers repères |
-| `START_TRIGGER_MODE`, `END_TRIGGER_MODE`, `STOP_TRIGGER_MODE` | `"both"` | Source de chaque repère, `distance`, `light` ou `both` |
-| `STOP_DETECTION_MODE` | `"CONTRAST_OR_DISTANCE"` | Réglage historique utilisé si `STOP_TRIGGER_MODE` est absent |
-| `STOP_BRIGHTNESS_CHANGE_PERCENT` | 20 % | Variation lumineuse relative du troisième repère |
 | `DISTANCE_SAMPLES` | 3 | Médiane ultrasonique, taille imposée par l'algorithme |
 | `MAX_INVALID_READINGS` | 8 | Nombre de rejets successifs avant arrêt |
 | `MAX_HEIGHT_CHANGE_CM_PER_READING` | 10 cm | Seuil initial de cohérence |
@@ -106,7 +103,7 @@ Sous Windows, si `python` ne fonctionne pas :
 py -m unittest discover -s tests -v
 ```
 
-Les 37 tests passent, dont la séquence optique, la calibration du servo et la reproductibilité du simulateur.
+Les 29 tests passent, dont la séquence optique, la calibration du servo et la reproductibilité du simulateur.
 
 ## Simulations à trois repères
 

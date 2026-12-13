@@ -1,10 +1,4 @@
-"""Intelligence de descente R.A.L.F. : largage entre deux repères, arrêt au troisième.
-
-La couleur du troisième repère n'est pas précisée par le BOSCARD.
-Le mode CONTRAST_OR_DISTANCE vérifie un contraste lumineux près de sa hauteur,
-avec un arrêt de secours fondé sur la distance. Ce n'est PAS une reconnaissance
-colorimétrique du troisième ruban.
-"""
+"""Séquence de descente à trois repères, chacun noir puis blanc."""
 
 import time
 
@@ -43,14 +37,6 @@ class Intelligence:
 
         self.brightness_drop_detection = settings.BRIGHTNESS_DROP_DETECTION
         self.brightness_rise_detection = getattr(settings, "BRIGHTNESS_RISE_DETECTION", 20)
-        self.tape_order = getattr(settings, "TAPE_ORDER", "contrast")
-        self.stop_brightness_change_percent = settings.STOP_BRIGHTNESS_CHANGE_PERCENT
-        self.stop_detection_mode = settings.STOP_DETECTION_MODE
-        self.start_trigger_mode = getattr(settings, "START_TRIGGER_MODE", "both")
-        self.end_trigger_mode = getattr(settings, "END_TRIGGER_MODE", "both")
-        self.stop_trigger_mode = getattr(settings, "STOP_TRIGGER_MODE", None)
-        if self.stop_trigger_mode is None:
-            self.stop_trigger_mode = "distance" if self.stop_detection_mode == "DISTANCE_ONLY" else "both"
         self.max_invalid_readings = settings.MAX_INVALID_READINGS
         self.distance_samples = settings.DISTANCE_SAMPLES
         self.max_height_change_cm_per_reading = settings.MAX_HEIGHT_CHANGE_CM_PER_READING
@@ -105,7 +91,6 @@ class Intelligence:
             ("STOP_BRIGHTNESS_DETECTION_WINDOW", 0, 10, False),
             ("BRIGHTNESS_RISE_DETECTION", 0, 100, False),
             ("BRIGHTNESS_DROP_DETECTION", 0, 100, False),
-            ("STOP_BRIGHTNESS_CHANGE_PERCENT", 0, 100, False),
             ("MAX_HEIGHT_CHANGE_CM_PER_READING", 0, 320, False),
             ("TRAPDOOR_OPEN_ANGLE", 90, 180, True),
             ("SENSOR_READ_INTERVAL_S", 0, 1, False),
@@ -119,21 +104,10 @@ class Intelligence:
         if self.stop_propagation_height < self.sensor_below_cable_cm:
             return ("STOP_PROPAGATION_HEIGHT ({}) doit etre >= SENSOR_BELOW_CABLE_CM ({})"
                     .format(self.stop_propagation_height, self.sensor_below_cable_cm))
-        if self.tape_order not in ("white_black", "black_white", "contrast"):
-            return "TAPE_ORDER doit valoir white_black, black_white ou contrast"
-        for key in ("START_TRIGGER_MODE", "END_TRIGGER_MODE", "STOP_TRIGGER_MODE"):
-            value = getattr(self, key.lower())
-            if value not in ("distance", "both", "light", "dual"):
-                return "{} = {!r}, choix attendus distance, both, light ou dual".format(key, value)
-        if ("dual" in (self.start_trigger_mode, self.end_trigger_mode)
-                and self.security_leeway > self.brightness_detection_window):
+        if self.security_leeway > self.brightness_detection_window:
             return ("SECURITY_LEEWAY ({}) doit etre <= BRIGHTNESS_DETECTION_WINDOW ({}) "
                     "pour valider les deux capteurs").format(
                         self.security_leeway, self.brightness_detection_window)
-
-        if self.stop_detection_mode not in ("DISTANCE_ONLY", "CONTRAST_OR_DISTANCE"):
-            return ("STOP_DETECTION_MODE = {!r}, choix attendus DISTANCE_ONLY ou "
-                    "CONTRAST_OR_DISTANCE").format(self.stop_detection_mode)
 
         for upper, lower, lower_window_key in (
             ("START_PROPAGATION_HEIGHT", "END_PROPAGATION_HEIGHT", "BRIGHTNESS_DETECTION_WINDOW"),
@@ -238,7 +212,6 @@ class Intelligence:
         consecutive_invalid = 0
         brightness_confirmations = 0
         first_band_confirmed = False
-        sequence_enabled = self.tape_order != "contrast"
         try:
             start_time = time.monotonic()
             next_report_at = start_time
@@ -323,34 +296,20 @@ class Intelligence:
                 window_high = target + window
                 in_zone = window_low <= median_height <= window_high
                 final_phase = phase == self.AFTER_RELEASE
-                trigger_mode = (self.start_trigger_mode if phase == self.BEFORE_RELEASE else
-                                self.stop_trigger_mode if final_phase else self.end_trigger_mode)
-                optical_enabled = trigger_mode != "distance"
                 distance_threshold = target if final_phase else target - self.security_leeway
-                distance_triggered = trigger_mode != "light" and median_height <= distance_threshold
+                distance_triggered = median_height <= distance_threshold
 
                 optical_threshold = None
-                optical_value = current_brightness
                 optical_margin = None
-                expected_band = None
-                if sequence_enabled and optical_enabled:
-                    white_expected = (self.tape_order == "white_black") != first_band_confirmed
-                    expected_band = "white" if white_expected else "black"
-                if (optical_enabled and brightness_reference is not None
+                expected_band = "white" if first_band_confirmed else "black"
+                if (brightness_reference is not None and brightness_reference > 0
                         and self._valid_brightness(current_brightness)):
-                    if expected_band == "white" and brightness_reference > 0:
+                    if first_band_confirmed:
                         optical_threshold = brightness_reference * (1 + self.brightness_rise_detection / 100)
-                        optical_margin = optical_value - optical_threshold
-                    elif expected_band == "black" and brightness_reference > 0:
+                        optical_margin = current_brightness - optical_threshold
+                    else:
                         optical_threshold = brightness_reference * (1 - self.brightness_drop_detection / 100)
-                        optical_margin = optical_threshold - optical_value
-                    elif not sequence_enabled and final_phase and brightness_reference > 0:
-                        optical_value = abs(current_brightness - brightness_reference)
-                        optical_threshold = brightness_reference * self.stop_brightness_change_percent / 100
-                        optical_margin = optical_value - optical_threshold
-                    elif not sequence_enabled and not final_phase:
-                        optical_threshold = brightness_reference * (1 - self.brightness_drop_detection / 100)
-                        optical_margin = optical_threshold - optical_value
+                        optical_margin = optical_threshold - current_brightness
 
                 if not in_zone or optical_margin is None:
                     first_band_confirmed = False
@@ -360,7 +319,7 @@ class Intelligence:
                 else:
                     brightness_confirmations = 0
                 brightness_triggered = brightness_confirmations >= self.brightness_confirm_samples
-                if sequence_enabled and brightness_triggered and not first_band_confirmed:
+                if brightness_triggered and not first_band_confirmed:
                     first_band_confirmed = True
                     brightness_confirmations = 0
                     brightness_triggered = False
@@ -371,36 +330,18 @@ class Intelligence:
                         sample_reporter(
                             phase + 1, current_height, median_height, distance_threshold,
                             window_low, window_high, in_zone, current_brightness,
-                            brightness_reference, optical_enabled, optical_value, optical_threshold,
+                            brightness_reference, True, current_brightness, optical_threshold,
                             optical_margin, brightness_confirmations, self.brightness_confirm_samples,
                             expected_band,
                         )
                         next_report_at = now + 0.125
 
-                if trigger_mode == "light" and median_height < window_low:
-                    self._run_emergency_actions(
-                        "repere {} non confirme (mode {}, mediane {} cm)".format(
-                            phase + 1, trigger_mode, median_height),
-                        recent_samples)
-                    return False
-
-                dual_fallback = (trigger_mode == "dual" and distance_triggered
-                                 and median_height < window_low)
-                if trigger_mode == "dual":
-                    phase_triggered = distance_triggered and (brightness_triggered or dual_fallback)
-                else:
-                    phase_triggered = distance_triggered or brightness_triggered
-                if not phase_triggered:
+                dual_fallback = median_height < window_low
+                if not distance_triggered or not (brightness_triggered or dual_fallback):
                     continue
 
-                if dual_fallback:
-                    source = "secours ultrasons : validation optique absente"
-                elif distance_triggered and brightness_triggered:
-                    source = "ultrasons et luminosite"
-                elif distance_triggered:
-                    source = "ultrasons uniquement"
-                else:
-                    source = "luminosite uniquement"
+                source = ("secours ultrasons : validation optique absente" if dual_fallback
+                          else "ultrasons et luminosite")
                 print("Declenchement du repere {} : {}".format(phase + 1, source))
                 if transition_reporter is not None:
                     transition_reporter(phase + 1, source, median_height - distance_threshold, optical_margin)
