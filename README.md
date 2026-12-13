@@ -9,7 +9,6 @@ R.A.L.F. descend le long d’un câble incliné. Trois repères matérialisent l
 
 | Étape | Repère | Trappe | Commande moteur |
 |---|---|---|---|
-| Armement après validation du départ | Jusqu’à la hauteur de fin d’armement | Fermée | `MOTOR_POWER_ARMING` |
 | Approche et calibration | Avant le 1er repère | Fermée | `MOTOR_POWER_BEFORE_RELEASE` |
 | Début du largage | 1er repère | Ouverture | `MOTOR_POWER_DURING_RELEASE` |
 | Fin du largage | 2e repère | Fermeture | `MOTOR_POWER_AFTER_RELEASE` |
@@ -19,17 +18,9 @@ Au deuxième repère, le robot ferme la trappe et poursuit sa descente jusqu’a
 
 La détection optique confirme les deux bandes selon `TAPE_ORDER`. Le fichier `settings.toml` permet de choisir **noir puis blanc** (réglage livré), **blanc puis noir** ou le contraste simple historique. Le blanc doit dépasser la hausse relative réglée et le noir la baisse relative réglée. Les clés `START_TRIGGER_MODE`, `END_TRIGGER_MODE` et `STOP_TRIGGER_MODE` dans `settings.toml` sélectionnent les ultrasons (`distance`), la luminosité (`light`), le premier seuil confirmé (`both`) ou la validation des deux seuils au même tour (`dual`). En mode `dual`, sous la fenêtre optique, le seuil ultrasonique déclenche le secours. En mode `light`, dépasser la fenêtre sans confirmation provoque un arrêt de sécurité.
 
-### Mode développement
+### Départ
 
-Au repos, maintiens le bouton de démarrage environ 2 s pour basculer entre développement et production. La bascule se produit dès que le délai est atteint. Relâche ensuite le bouton avant un nouvel appui. La durée se règle avec `DEVELOPMENT_MODE_HOLD_S`. La LED d’attente est cyan en développement et bleue en production. Le buzzer joue `BT_CONNECTED` en entrant en développement et `BT_DISCONNECTED` en revenant en production. Un appui court demande le départ au relâchement. Le moteur attend trois mesures ultrasoniques cohérentes au-dessus de la fenêtre du premier repère. Si elles ne sont pas confirmées sous `START_VALIDATION_TIMEOUT_S` (1 s), le robot revient en attente.
-
-En développement, le port série affiche la luminosité et la hauteur pendant la mission jusqu’à huit fois par seconde, à partir des lectures déjà utilisées par le robot. Chaque ligne donne le repère en cours, la hauteur du câble et sa médiane sur trois lectures, le seuil de secours, leur écart, la fenêtre optique, la luminosité de référence et la marge par rapport au seuil optique. Une marge optique positive indique que le contraste est suffisant. La fenêtre et le nombre de confirmations restent nécessaires. Les couleurs de phase et le rouge d’erreur restent prioritaires. À la fin d’une mission réussie, le mode sélectionné reste actif.
-
-Lors de chaque transition de mission, le port série indique si le seuil ultrasonique, la luminosité ou les deux ont déclenché l’action.
-
-### Armement
-
-Par défaut, `ARMING_END_OFFSET_CM = 0`. Dès que trois mesures valides et cohérentes confirment que le robot est au-dessus de la fenêtre du premier repère, il passe en approche avec `MOTOR_POWER_BEFORE_RELEASE`. Un décalage positif utilise `MOTOR_POWER_ARMING` jusqu’à la hauteur du premier repère augmentée de ce décalage.
+La LED bleue indique que le robot attend. Appuie sur le bouton pour lancer directement la descente à la puissance d’approche. Le port série affiche les mesures au repos et la cause des transitions pendant la mission.
 
 ## Installation
 
@@ -61,7 +52,6 @@ Au démarrage, le signal PWM de la trappe reste à zéro jusqu’à la première
 ### Les puissances indépendantes
 
 ```toml
-MOTOR_POWER_ARMING = 40
 MOTOR_POWER_BEFORE_RELEASE = 100
 MOTOR_POWER_DURING_RELEASE = 100
 MOTOR_POWER_AFTER_RELEASE = 100
@@ -116,7 +106,7 @@ Sous Windows, si `python` ne fonctionne pas :
 py -m unittest discover -s tests -v
 ```
 
-Les 39 tests passent, dont la séquence optique, la calibration du servo et la reproductibilité du simulateur.
+Les 37 tests passent, dont la séquence optique, la calibration du servo et la reproductibilité du simulateur.
 
 ## Simulations à trois repères
 

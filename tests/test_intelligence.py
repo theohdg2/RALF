@@ -87,54 +87,39 @@ def load_module(readings, brightness_fn=None, *, mode="CONTRAST_OR_DISTANCE", ov
 
 
 class IntelligenceTests(unittest.TestCase):
-    def test_zero_arming_offset_starts_approach_immediately_after_validation(self):
-        engine, log, _, _, _ = load_module(
-            range(60, -1, -1), overrides={"MOTOR_POWER_ARMING": 19, "ARMING_END_OFFSET_CM": 0})
+    def test_starts_in_approach_before_reading_height(self):
+        engine, log, sensor, _, module = load_module(range(60, -1, -1))
+        forward = module.forward
+        first_motor_readings = []
+
+        def observe_forward(power):
+            if not first_motor_readings:
+                first_motor_readings.append(sensor.heights[:])
+            forward(power)
+
+        module.forward = observe_forward
         self.assertTrue(engine.run_intelligence())
+        self.assertEqual(first_motor_readings, [[]])
         self.assertEqual([power for action, power in log if action == "motor"], [37, 61, 23])
 
-    def test_arming_power_precedes_approach_after_height_validation(self):
-        engine, log, _, _, _ = load_module(
-            range(60, -1, -1), overrides={"MOTOR_POWER_ARMING": 19, "ARMING_END_OFFSET_CM": 5})
-        self.assertTrue(engine.run_intelligence())
-        self.assertEqual([power for action, power in log if action == "motor"], [19, 37, 61, 23])
-
-    def test_cable_offset_applies_to_start_and_reported_thresholds(self):
+    def test_cable_offset_applies_to_mission_readings(self):
         overrides = {"START_PROPAGATION_HEIGHT": 180, "END_PROPAGATION_HEIGHT": 100,
                      "STOP_PROPAGATION_HEIGHT": 30, "SENSOR_BELOW_CABLE_CM": 16}
-        engine, log, _, _, _ = load_module([164] * 30, overrides=overrides)
+        engine, _, _, _, _ = load_module([164] * 30, overrides=overrides)
         self.assertEqual(engine.height_on_cable(164), 180)
         self.assertIsNone(engine.height_on_cable(-1))
-        self.assertIsNone(engine.run_intelligence())
-        self.assertFalse(any(action == "motor" for action, _ in log))
 
         engine, _, _, _, _ = load_module(range(174, -1, -1), overrides=overrides)
         reports = []
         self.assertTrue(engine.run_intelligence(sample_reporter=lambda *details: reports.append(details)))
-        self.assertEqual(reports[0][:4], (1, 187, 188, 179))
+        self.assertEqual(reports[0][:4], (1, 188, 189, 179))
 
-    def test_start_stays_disarmed_below_first_marker_despite_spikes(self):
-        for readings in ([157] * 25, [157, 190, 190, -1] * 7):
-            with self.subTest(readings=readings[:4]):
-                engine, log, _, _, _ = load_module(
-                    readings, overrides={"START_PROPAGATION_HEIGHT": 180})
-                self.assertIsNone(engine.run_intelligence())
-                self.assertFalse(any(action == "motor" for action, _ in log))
-                self.assertNotIn(("error_leds", None), log)
-
-    def test_start_waits_for_three_coherent_above_marker_readings(self):
-        readings = [157, 193, 157, 192, 191, 190]
-        engine, _, sensor, _, module = load_module(
-            readings, overrides={"START_PROPAGATION_HEIGHT": 180})
-        starts = []
-
-        def forward(_):
-            starts.append(sensor.heights[:])
-            raise RuntimeError("End of test after validated start")
-
-        module.forward = forward
+    def test_invalid_height_still_stops_the_motor(self):
+        engine, log, _, _, _ = load_module([-1] * 8)
         self.assertFalse(engine.run_intelligence())
-        self.assertEqual(starts, [readings])
+        self.assertEqual([power for action, power in log if action == "motor"], [37])
+        self.assertIn(("error_leds", None), log)
+        self.assertIn(("stop", 0), log)
 
     def test_three_steps_distance_fallback(self):
         engine, log, height, _, _ = load_module(range(60, -1, -1))

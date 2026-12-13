@@ -63,10 +63,7 @@ class Intelligence:
             settings, "STOP_BRIGHTNESS_DETECTION_WINDOW", self.brightness_detection_window)
         self.trapdoor_open_angle = settings.TRAPDOOR_OPEN_ANGLE
         self.sensor_read_interval_s = settings.SENSOR_READ_INTERVAL_S
-        self.motor_power_arming = getattr(settings, "MOTOR_POWER_ARMING", self.motor_power_before_release)
-        self.arming_end_offset_cm = getattr(settings, "ARMING_END_OFFSET_CM", 0)
         self.max_run_time_s = settings.MAX_RUN_TIME_S
-        self.start_validation_timeout_s = getattr(settings, "START_VALIDATION_TIMEOUT_S", 1)
 
         error = self._configuration_error()
         if error is not None:
@@ -99,8 +96,6 @@ class Intelligence:
             return "capteur de luminosite = {!r}, Sensor attendu".format(self.brightness_sensor)
 
         for key, minimum, maximum, inclusive in (
-            ("MOTOR_POWER_ARMING", 0, 100, False),
-            ("ARMING_END_OFFSET_CM", 0, 320, True),
             ("MOTOR_POWER_BEFORE_RELEASE", 0, 100, False),
             ("MOTOR_POWER_DURING_RELEASE", 0, 100, False),
             ("MOTOR_POWER_AFTER_RELEASE", 0, 100, False),
@@ -115,7 +110,6 @@ class Intelligence:
             ("TRAPDOOR_OPEN_ANGLE", 90, 180, True),
             ("SENSOR_READ_INTERVAL_S", 0, 1, False),
             ("MAX_RUN_TIME_S", 0, 3600, False),
-            ("START_VALIDATION_TIMEOUT_S", 0, 10, False),
         ):
             value = getattr(self, key.lower())
             if not self._number_in_range(value, minimum, maximum, inclusive):
@@ -125,10 +119,6 @@ class Intelligence:
         if self.stop_propagation_height < self.sensor_below_cable_cm:
             return ("STOP_PROPAGATION_HEIGHT ({}) doit etre >= SENSOR_BELOW_CABLE_CM ({})"
                     .format(self.stop_propagation_height, self.sensor_below_cable_cm))
-        if self.arming_end_offset_cm and not (
-                self.brightness_detection_window <= self.arming_end_offset_cm
-                <= 320 - self.start_propagation_height):
-            return "ARMING_END_OFFSET_CM doit placer la fin de l'armement entre la fenetre et 320 cm"
         if self.tape_order not in ("white_black", "black_white", "contrast"):
             return "TAPE_ORDER doit valoir white_black, black_white ou contrast"
         for key in ("START_TRIGGER_MODE", "END_TRIGGER_MODE", "STOP_TRIGGER_MODE"):
@@ -234,7 +224,7 @@ class Intelligence:
             time.sleep(0.5)
 
     def run_intelligence(self, sample_reporter=None, transition_reporter=None):
-        """Retourne True en fin de mission, False en urgence, None si le départ est refusé.
+        """Retourne True en fin de mission, False en urgence.
 
         Le moteur et la trappe sont remis à leur état sûr par le bloc finally,
         même si une lecture ou un actionneur lève une exception.
@@ -250,34 +240,10 @@ class Intelligence:
         first_band_confirmed = False
         sequence_enabled = self.tape_order != "contrast"
         try:
-            # La zone du premier repère commence au bord haut de la fenêtre.
-            arming_height = self.start_propagation_height + self.brightness_detection_window
-            deadline = time.monotonic() + self.start_validation_timeout_s
-            height = None
-            while time.monotonic() < deadline:
-                height = self.height_on_cable(self.distance_sensor.get_distance())
-                if height is None or height <= arming_height:
-                    distance_history.clear()
-                else:
-                    if (distance_history and
-                            abs(height - distance_history[-1]) > self.max_height_change_cm_per_reading):
-                        distance_history.clear()
-                    distance_history.append(height)
-                    if len(distance_history) == self.distance_samples:
-                        break
-                time.sleep(max(self.sensor_read_interval_s, 0.05))
-            else:
-                print("Depart refuse : hauteur au-dessus de {} cm non confirmee ; derniere lecture {} cm."
-                      .format(arming_height, height))
-                return None
-
-            last_median_height = sorted(distance_history)[1]
             start_time = time.monotonic()
             next_report_at = start_time
             set_mission_leds(255, 255, 0)  # Jaune
-            arming_end_height = self.start_propagation_height + self.arming_end_offset_cm
-            arming = bool(self.arming_end_offset_cm and last_median_height > arming_end_height)
-            forward(self.motor_power_arming if arming else self.motor_power_before_release)
+            forward(self.motor_power_before_release)
             while True:
                 if time.monotonic() - start_time >= self.max_run_time_s:
                     self._run_emergency_actions("duree maximale depassee", recent_samples)
@@ -329,9 +295,6 @@ class Intelligence:
 
                 last_median_height = median_height
                 consecutive_invalid = 0
-                if arming and median_height <= arming_end_height:
-                    arming = False
-                    forward(self.motor_power_before_release)
 
                 window = self.brightness_detection_window
                 if phase == self.BEFORE_RELEASE:
@@ -406,8 +369,7 @@ class Intelligence:
                     now = time.monotonic()
                     if now >= next_report_at:
                         sample_reporter(
-                            0 if arming else phase + 1, current_height, median_height,
-                            arming_end_height if arming else distance_threshold,
+                            phase + 1, current_height, median_height, distance_threshold,
                             window_low, window_high, in_zone, current_brightness,
                             brightness_reference, optical_enabled, optical_value, optical_threshold,
                             optical_margin, brightness_confirmations, self.brightness_confirm_samples,

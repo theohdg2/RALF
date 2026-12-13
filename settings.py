@@ -14,8 +14,6 @@ SENSOR_BELOW_CABLE_CM = supervisor.get_setting("SENSOR_BELOW_CABLE_CM", 0)
 SECURITY_LEEWAY = supervisor.get_setting("SECURITY_LEEWAY", 1)
 
 # Puissances PWM (%) ; ne représentent pas des vitesses mesurées.
-MOTOR_POWER_ARMING = supervisor.get_setting("MOTOR_POWER_ARMING", 40)
-ARMING_END_OFFSET_CM = supervisor.get_setting("ARMING_END_OFFSET_CM", 0)
 MOTOR_POWER_BEFORE_RELEASE = supervisor.get_setting("MOTOR_POWER_BEFORE_RELEASE", 100)
 MOTOR_POWER_DURING_RELEASE = supervisor.get_setting("MOTOR_POWER_DURING_RELEASE", 100)
 MOTOR_POWER_AFTER_RELEASE = supervisor.get_setting("MOTOR_POWER_AFTER_RELEASE", 100)
@@ -41,9 +39,7 @@ BRIGHTNESS_DETECTION_WINDOW = supervisor.get_setting("BRIGHTNESS_DETECTION_WINDO
 STOP_BRIGHTNESS_DETECTION_WINDOW = supervisor.get_setting("STOP_BRIGHTNESS_DETECTION_WINDOW", 2)
 TRAPDOOR_OPEN_ANGLE = supervisor.get_setting("TRAPDOOR_OPEN_ANGLE", 135)
 SENSOR_READ_INTERVAL_S = supervisor.get_setting("SENSOR_READ_INTERVAL_S", 0.005)
-START_VALIDATION_TIMEOUT_S = supervisor.get_setting("START_VALIDATION_TIMEOUT_S", 1)
 MAX_RUN_TIME_S = supervisor.get_setting("MAX_RUN_TIME_S", 120)
-DEVELOPMENT_MODE_HOLD_S = supervisor.get_setting("DEVELOPMENT_MODE_HOLD_S", 2)
 ERROR_RESET_HOLD_S = supervisor.get_setting("ERROR_RESET_HOLD_S", 2)
 
 NEOPIXEL_BRIGHTNESS = 0.2

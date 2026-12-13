@@ -4,11 +4,10 @@ Le programme embarqué `intelligence.py`, appelé depuis `code.py`, traite les r
 
 ## 1. Séquence de mission
 
-Les LED affichent du jaune au départ, du violet après l’ouverture réussie de la trappe et du blanc après sa fermeture. La fin de mission ramène les LED à l’état d’attente. Un arrêt de sécurité affiche le rouge. Au repos, le cyan indique le mode développement et le bleu la production. Le mode bascule dès que l’appui atteint le seuil configuré et reste actif après une mission réussie. Le relâchement du bouton permet un nouvel appui. Le buzzer joue `BT_CONNECTED` pour le passage en développement et `BT_DISCONNECTED` pour le retour en production. En développement, la boucle transmet les mesures déjà acquises au port série au plus toutes les 0,125 s. Le delta ultrasonique vaut médiane moins seuil et déclenche à zéro ou en dessous. La marge optique indique de combien le signal satisfait ou manque son seuil, en points de luminosité. La fenêtre et le compteur de confirmations indiquent si ce signal peut déclencher le repère.
+La LED bleue indique que le robot attend. Un appui lance directement l’approche. Les LED affichent du jaune au départ, du violet après l’ouverture de la trappe, du blanc après sa fermeture et du rouge en cas d’arrêt de sécurité.
 
 | Phase interne | Événement attendu | Trappe | Moteur |
 |---|---|---|---|
-| `ARMING` | Position validée, jusqu’au seuil de fin d’armement | Fermée | `MOTOR_POWER_ARMING` |
 | `BEFORE_RELEASE` | Recherche du 1er repère | Fermée | `MOTOR_POWER_BEFORE_RELEASE` |
 | `DURING_RELEASE` | 1er détecté, recherche du 2e repère | Ouverte | `MOTOR_POWER_DURING_RELEASE` |
 | `AFTER_RELEASE` | 2e détecté, recherche du 3e repère | Fermée | `MOTOR_POWER_AFTER_RELEASE` |
@@ -40,8 +39,6 @@ Avec `ARMING_END_OFFSET_CM = 0` par défaut, le robot applique la puissance d’
 ## 2. Détection des repères
 
 Les hauteurs saisies sont celles du câble au-dessus du sol. Le capteur est placé `SENSOR_BELOW_CABLE_CM` plus bas (16 cm dans la configuration livrée). Le Pico ajoute ce décalage à chaque lecture valide avant le filtrage, au repos comme en mission. Par exemple, une lecture de 164 cm devient une hauteur de câble de 180 cm. La console utilise cette référence. Le décalage se règle dans `settings.toml`.
-
-Avant de commander le moteur, le Pico exige trois mesures ultrasoniques valides et consécutives au-dessus du bord supérieur de la fenêtre du premier repère. Les mesures sont espacées d’au moins 50 ms et respectent le seuil de cohérence entre lectures. Une mesure basse ou invalide remet cette confirmation à zéro. À l’expiration de `START_VALIDATION_TIMEOUT_S`, le départ est refusé sans LED rouge et nécessite une nouvelle demande.
 
 **Ultrasons :** lecture de la distance au sol avec le DFRobot URM09, trois mesures par médiane, vérification de cohérence avec la dernière médiane acceptée. Les mesures `None`, négatives et supérieures à 320 cm sont rejetées. Au bout de `MAX_INVALID_READINGS` rejets consécutifs, le programme s'arrête.
 
@@ -105,6 +102,6 @@ Depuis la racine du dépôt, avec **Python 3.11 ou supérieur** :
 python -m unittest discover -s tests -v
 ```
 
-Les 39 tests passent, dont la séquence optique, la calibration du servo et la reproductibilité du simulateur.
+Les 37 tests passent, dont la séquence optique, la calibration du servo et la reproductibilité du simulateur.
 
 Pour l'installation et l'ensemble des paramètres, voir [README.md](../README.md). Les résultats des campagnes à deux et trois repères sont conservés dans [simulations.md](simulations.md).
