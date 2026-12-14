@@ -1,8 +1,8 @@
 # Paramètres de mission (hauteur et angle d'ouverture)
 # Hauteurs en cm au-dessus du sol. Angle d’ouverture en degrés.
-START_PROPAGATION_HEIGHT = 80  # Premier scotch noir : ouverture de la trappe
-END_PROPAGATION_HEIGHT = 50    # Deuxieme scotch noir : fermeture de la trappe
-STOP_PROPAGATION_HEIGHT = 30   # EXEMPLE PROVISOIRE : troisieme repere / arret
+START_PROPAGATION_HEIGHT = 185  # Premier scotch noir : ouverture de la trappe
+END_PROPAGATION_HEIGHT = 165    # Deuxieme scotch noir : fermeture de la trappe
+STOP_PROPAGATION_HEIGHT = 145   # EXEMPLE PROVISOIRE : troisieme repere / arret
 TRAPDOOR_OPEN_ANGLE = 135
 
 # Puissances des moteurs
@@ -32,6 +32,7 @@ MAX_HEIGHT_CHANGE_CM_PER_READING = 10
 MAX_MEDIAN_JUMP_CM = 20  # Plafond absolu du saut de médiane après des rejets
 SENSOR_READ_INTERVAL_S = 0.005
 START_VALIDATION_TIMEOUT_S = 1
+START_HEIGHT_CHECK = 1  # 1 : verification avant depart, 0 : approche directe
 MAX_RUN_TIME_S = 300
 ERROR_RESET_HOLD_S = 2
 DEVELOPMENT_MODE_HOLD_S = 2

@@ -11,6 +11,26 @@ BASE = pathlib.Path(__file__).resolve().parents[1]
 
 
 class ExtraTests(unittest.TestCase):
+    def test_forward_inverts_direction_before_calling_driver(self):
+        motor = unittest.mock.Mock()
+        settings = types.ModuleType("settings")
+        settings.motor = motor
+        wumons = types.ModuleType("wumons")
+        wumons.Sensor = object
+        wumons.i2c = None
+        with unittest.mock.patch.dict(sys.modules, {"settings": settings, "wumons": wumons}):
+            spec = importlib.util.spec_from_file_location("motor_utils", BASE / "utils.py")
+            utils = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(utils)
+            utils.forward(100)
+            utils.forward(40)
+            utils.forward(0)
+            utils.stop()
+        self.assertEqual(
+            motor.set_speed.call_args_list,
+            [unittest.mock.call(speed) for speed in (-100, -40, 0, 0)],
+        )
+
     def test_toml_has_three_independent_powers(self):
         with (BASE / 'settings.toml').open('rb') as f:
             p = tomllib.load(f)

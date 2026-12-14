@@ -42,6 +42,7 @@ STOP_BRIGHTNESS_DETECTION_WINDOW = supervisor.get_setting("STOP_BRIGHTNESS_DETEC
 TRAPDOOR_OPEN_ANGLE = supervisor.get_setting("TRAPDOOR_OPEN_ANGLE", 135)
 SENSOR_READ_INTERVAL_S = supervisor.get_setting("SENSOR_READ_INTERVAL_S", 0.005)
 START_VALIDATION_TIMEOUT_S = supervisor.get_setting("START_VALIDATION_TIMEOUT_S", 1)
+START_HEIGHT_CHECK = supervisor.get_setting("START_HEIGHT_CHECK", 1)
 MAX_RUN_TIME_S = supervisor.get_setting("MAX_RUN_TIME_S", 120)
 DEVELOPMENT_MODE_HOLD_S = supervisor.get_setting("DEVELOPMENT_MODE_HOLD_S", 2)
 ERROR_RESET_HOLD_S = supervisor.get_setting("ERROR_RESET_HOLD_S", 2)

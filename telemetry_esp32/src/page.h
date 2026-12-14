@@ -8,6 +8,7 @@ const char PAGE[] PROGMEM = R"HTML(
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif}main{max-width:1080px;margin:auto;padding:28px 18px}h1{margin:0;letter-spacing:2px;font-size:34px}.sub,.muted{color:var(--muted)}.sub{margin:6px 0 16px}.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0}.card,.controls{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}.card span{font-size:14px;color:var(--muted)}.card strong{display:block;color:var(--blue);font-size:24px;margin-top:8px;overflow-wrap:anywhere}.controls{margin-bottom:26px}.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}button{border:1px solid var(--line);border-radius:9px;padding:12px 18px;background:#26394d;color:var(--text);font:inherit;cursor:pointer}button:disabled{opacity:.45;cursor:default}.primary{background:var(--ochre);color:#18212b;border-color:var(--ochre)}.danger{background:#a82d38;border-color:#db6570;font-weight:700}.mode{position:relative;display:inline-flex;align-items:center;gap:8px;cursor:pointer}.mode input{position:absolute;width:1px;height:1px;opacity:0}.mode-track{position:relative;display:grid;grid-template-columns:repeat(2,1fr);align-items:center;min-height:44px;padding:4px;border:1px solid var(--line);border-radius:999px;background:#111e2a}.mode-track::before{content:"";position:absolute;inset:4px auto 4px 4px;width:calc(50% - 4px);border-radius:999px;background:var(--blue);transition:transform .18s ease,background .18s ease}.mode-track span{position:relative;min-width:56px;padding:5px;text-align:center;font-size:.82rem;font-weight:750;color:var(--muted)}.mode input:not(:checked)+.mode-track span:first-child,.mode input:checked+.mode-track span:last-child{color:#18212b}.mode input:checked+.mode-track::before{transform:translateX(100%);background:var(--ochre)}.mode input:focus-visible+.mode-track{outline:2px solid var(--text);outline-offset:3px}.mode:has(input:disabled){cursor:default;opacity:.5}.data-state{margin:8px 0;color:var(--muted)}.data-state[data-live="true"]{color:#9de3b4}@media(prefers-reduced-motion:reduce){.mode-track::before{transition:none}}#command{min-height:24px;margin:12px 0 0}.hint{font-size:13px;line-height:1.6;color:var(--muted)}h2{font-size:21px;margin:0}#journal{height:470px;overflow:auto;background:#111e2a;border:1px solid var(--line);border-radius:12px;padding:14px;font:13px/1.65 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.log{padding:7px 0;border-bottom:1px solid #26384a}.stamp{color:var(--ochre)}.footer{margin-top:14px;display:flex;gap:12px}.good{color:#9de3b4}.bad{color:#ffabb2}#count{font-size:13px;color:var(--muted)}@media(max-width:720px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.bar button{flex:1}.card strong{font-size:21px}}
  .trapdoor-controls{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}.angle-controls{display:flex;align-items:center;gap:12px;margin-top:12px;max-width:440px}.angle-controls input{flex:1;min-width:80px;accent-color:var(--blue)}.angle-controls output{min-width:3ch;color:var(--blue);font-variant-numeric:tabular-nums}
  .mission-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0}.mission-fields label{display:grid;gap:6px;color:var(--muted);font-size:.875rem}.mission-fields input,.mission-fields select{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:#111e2a;color:var(--text);font:inherit}
+ .mission-fields input[type="checkbox"]{width:1.2rem;height:1.2rem;margin:0;accent-color:var(--blue)}
 </style></head><body><main>
 <h1>R.A.L.F.</h1><p class="sub">Suivi des mesures du robot</p>
 <div id="status">Connexion à l’ESP32…</div>
@@ -36,6 +37,7 @@ const char PAGE[] PROGMEM = R"HTML(
 <label>Puissance en armement (%)<input name="motor_power_arming" type="number" min="1" max="100" step="any" required></label>
 <label>Décalage d’armement (cm, 0 = immédiat)<input name="arming_end_offset_cm" type="number" min="0" max="320" step="any" required></label>
 <label>Délai de validation du départ (s)<input name="start_validation_timeout_s" type="number" min="0.01" max="10" step="any" required></label>
+<label><span>Vérifier la hauteur avant le départ</span><input name="start_height_check" type="checkbox" checked disabled></label>
 <label>Puissance avant (%)<input name="motor_power_before_release" type="number" min="1" max="100" step="any" required></label>
 <label>Puissance pendant (%)<input name="motor_power_during_release" type="number" min="1" max="100" step="any" required></label>
 <label>Puissance après (%)<input name="motor_power_after_release" type="number" min="1" max="100" step="any" required></label>
@@ -93,11 +95,12 @@ function transitionLabel(t){
   (t.optical_margin_pct==null?'':' | Marge optique '+delta(t.optical_margin_pct,'pt'));
 }
 function triggerDistanceLabel(d){
- return 'Ultrasons · médiane '+fmt(d.median_cm)+' cm · seuil '+fmt(d.distance_threshold_cm)+' cm · Δ '+delta(d.distance_delta_cm,'cm');
+ return d.median_cm==null?'Ultrasons ignorés':'Ultrasons · médiane '+fmt(d.median_cm)+' cm · seuil '+fmt(d.distance_threshold_cm)+' cm · Δ '+delta(d.distance_delta_cm,'cm');
 }
 function triggerLightLabel(d){
  const band={white:' · bande attendue : blanc',black:' · bande attendue : noir'}[d.expected_band]||'';
- return 'Luminosité'+band+' · réf. '+decimal(d.brightness_reference_pct)+' % · seuil '+decimal(d.optical_threshold_pct)+' % · marge '+delta(d.optical_margin_pct,'pt')+' · fenêtre '+fmt(d.window_low_cm)+'–'+fmt(d.window_high_cm)+' cm ('+(d.in_window?'dedans':'dehors')+') · confirmations '+d.confirmations+'/'+d.required;
+ const window=d.window_low_cm==null?'':' · fenêtre '+fmt(d.window_low_cm)+'–'+fmt(d.window_high_cm)+' cm ('+(d.in_window?'dedans':'dehors')+')';
+ return 'Luminosité'+band+' · réf. '+decimal(d.brightness_reference_pct)+' % · seuil '+decimal(d.optical_threshold_pct)+' % · marge '+delta(d.optical_margin_pct,'pt')+window+' · confirmations '+d.confirmations+'/'+d.required;
 }
 function updateTriggerReadings(d){
  el('triggerDistance').textContent=d?triggerDistanceLabel(d):'Ultrasons —';
@@ -128,7 +131,10 @@ function syncMissionSettings(values){
  settingsAvailable=Boolean(values);
  if(!settingsAvailable||settingsDirty)return;
  for(const input of el('missionSettings').querySelectorAll('input,select')){
-  input.value=values[input.name];
+  if(input.type==='checkbox'){
+   input.disabled=typeof values[input.name]!=='boolean';
+   input.checked=values[input.name]!==false;
+  }else input.value=values[input.name];
  }
 }
 function buttons(){
@@ -192,6 +198,8 @@ el('missionSettings').onsubmit=event=>{
  event.preventDefault();
  if(el('missionInputs').disabled)return;
  const fields=Object.fromEntries([...new FormData(el('missionSettings'))].map(([key,value])=>[key,key.endsWith('_trigger_mode')||key==='tape_order'?value:Number(value)]));
+ const heightCheck=el('missionSettings').elements.start_height_check;
+ if(!heightCheck.disabled)fields.start_height_check=heightCheck.checked;
  if(!(fields.stop_propagation_height<fields.end_propagation_height&&fields.end_propagation_height<fields.start_propagation_height)){
   el('settingsFeedback').textContent='Les hauteurs doivent respecter début > fin > arrêt.';
   return;

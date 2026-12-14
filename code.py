@@ -26,7 +26,9 @@ def initialize_robot() -> bool:
         stop()
         if not set_trapdoor_position(90):
             raise RuntimeError("Initialisation de la trappe impossible")
-        if not initialize_ultrasonic_sensor():
+        light_only = all(getattr(settings, key, None) == "light" for key in
+                         ("START_TRIGGER_MODE", "END_TRIGGER_MODE", "STOP_TRIGGER_MODE"))
+        if not initialize_ultrasonic_sensor() and not light_only:
             raise RuntimeError("Initialisation du capteur URM09 impossible")
         play_music(AvailableMusics.SUCCESS_START)
         return True
@@ -54,19 +56,20 @@ def print_mission_readings(
             expected_band, "contraste absolu" if marker == 3 else "signal")
         optical = "{} {:.2f}, seuil {:.2f}, marge {:+.2f} pt, confirmations {}/{}".format(
             metric, optical_value, optical_threshold, optical_margin, confirmations, required)
-    print(
-        "{} | hauteur cable {} cm, mediane {} cm, seuil {} cm, delta {:+.2f} cm"
-        " | fenetre optique [{}, {}] cm ({}) | luminosite {:.2f} %, ref {} | {}".format(
-            "Armement" if marker == 0 else "Repere {}".format(marker),
-            height, median, distance_threshold, median - distance_threshold,
-            window_low, window_high, "dedans" if in_zone else "dehors", brightness,
-            "{:.2f} %".format(reference) if reference is not None else "en calibration", optical,
-        )
-    )
+    distance = "ultrasons ignores"
+    if median is not None:
+        distance = ("hauteur cable {} cm, mediane {} cm, seuil {} cm, delta {:+.2f} cm"
+                    " | fenetre optique [{}, {}] cm ({})").format(
+                        height, median, distance_threshold, median - distance_threshold,
+                        window_low, window_high, "dedans" if in_zone else "dehors")
+    print("{} | {} | luminosite {:.2f} %, ref {} | {}".format(
+        "Armement" if marker == 0 else "Repere {}".format(marker), distance, brightness,
+        "{:.2f} %".format(reference) if reference is not None else "en calibration", optical))
 
 
 def monitor_idle_state(engine, publish=False, trapdoor_open=False):
-    height, brightness = engine.height_on_cable(get_height()), get_brightness()
+    height = None if engine.start_trigger_mode == "light" else engine.height_on_cable(get_height())
+    brightness = get_brightness()
     print_sensor_readings(height, brightness)
     if publish:
         telemetry.send_telemetry(height, brightness, "idle", trapdoor_open)
@@ -99,7 +102,9 @@ def poll_remote_stop():
 
 
 def handle_start_action(decision_engine, development_mode=False, uart_ready=False):
-    print("Controle de la hauteur avant depart...")
+    print("Controle de la hauteur avant depart..." if decision_engine.start_height_check
+          and decision_engine.start_trigger_mode != "light"
+          else "Verification de la hauteur initiale desactivee.")
     def report(*details):
         if development_mode:
             print_mission_readings(*details)
@@ -109,7 +114,8 @@ def handle_start_action(decision_engine, development_mode=False, uart_ready=Fals
                                      ("arming", "before_release", "during_release", "after_release")[marker],
                                      marker == 2, {
                                          "median_cm": details[2], "distance_threshold_cm": details[3],
-                                         "distance_delta_cm": details[2] - details[3],
+                                         "distance_delta_cm": (details[2] - details[3]
+                                                               if details[2] is not None else None),
                                          "window_low_cm": details[4], "window_high_cm": details[5],
                                          "in_window": details[6], "brightness_reference_pct": details[8],
                                          "optical_threshold_pct": details[11], "optical_margin_pct": details[12],
@@ -220,6 +226,10 @@ def loop():
         error = engine.update_mission_settings(values)
         if error is None:
             telemetry.set_mission_settings(engine.mission_settings())
+            try:
+                play_music(AvailableMusics.SETTINGS_APPLIED)
+            except (OSError, RuntimeError) as exc:
+                print("Bip de confirmation indisponible :", exc)
         return error
 
     uart_ready = False

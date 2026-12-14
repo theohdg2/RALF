@@ -1,7 +1,9 @@
 """Tests du protocole UART et de l'arrêt pendant une mission."""
 import importlib.util
 import json
+import runpy
 import sys
+import types
 import unittest
 from unittest.mock import patch
 
@@ -145,11 +147,55 @@ class TelemetryTests(unittest.TestCase):
         self.assertTrue(self.telemetry.send_status())
         self.assertEqual(self.uart.output[-1]["mission_settings"], updated)
 
+        self.uart.queue(self.command("mission_settings", "valid", settings=original))
+        self.telemetry.poll()
+        self.assertTrue(self.uart.output[-1]["ok"])
+        self.assertEqual(self.uart.output[-1]["id"], "valid")
+        self.assertEqual(engine.mission_settings(), updated)
+
         self.telemetry.set_mission_active(True)
         self.uart.queue(self.command("mission_settings", "active", settings=original))
         self.telemetry.poll()
         self.assertFalse(self.uart.output[-1]["ok"])
         self.assertEqual(engine.mission_settings(), updated)
+
+    def test_robot_beeps_once_for_applied_website_settings(self):
+        with patch.dict(sys.modules):
+            engine, log, _, _, engine_module = load_module([60])
+            utils = sys.modules["utils"]
+            for name in ("get_brightness", "get_height", "initialize_ultrasonic_sensor",
+                         "initialized_leds_state", "waiting_leds_state", "is_button_pressed"):
+                setattr(utils, name, lambda *_: None)
+            utils.AvailableMusics.SETTINGS_APPLIED = ["settings"]
+            sys.modules["settings"] = types.SimpleNamespace(
+                start_button=object(), distance_sensor=None, brightness_sensor=None,
+                telemetry_pins=lambda: (None, None))
+            sys.modules["intelligence"] = engine_module
+            sys.modules["telemetry"] = self.telemetry
+            loop = runpy.run_path(str(BASE / "code.py"))["loop"]
+
+        loop.__globals__["Intelligence"] = lambda *_: engine
+        original = engine.mission_settings()
+        updated = dict(original, start_height_check=False)
+        command = self.command("mission_settings", "valid", settings=updated)
+        self.uart.queue(
+            self.command("mission_settings", "invalid", settings=dict(updated, start_height_check=0)),
+            command, command,
+        )
+
+        class EndOfIteration(Exception):
+            pass
+
+        def end_iteration(*_):
+            raise EndOfIteration
+
+        loop.__globals__["monitor_idle_state"] = end_iteration
+        with self.assertRaises(EndOfIteration):
+            loop()
+        self.assertEqual([ack["ok"] for ack in self.uart.output if ack["type"] == "ack"],
+                         [False, True, True])
+        self.assertEqual(engine.mission_settings(), updated)
+        self.assertEqual(log.count(("music", ["settings"])), 1)
 
     def test_trapdoor_uses_default_or_valid_angle_only_at_rest(self):
         angles = []

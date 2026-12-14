@@ -4,11 +4,13 @@
 #include <esp_system.h>
 #include "page.h"
 #include <WiFi.h>
+#include <stdarg.h>
+
+#ifdef RALF_USE_RELAY
 #include <esp_wpa2.h>
 #include <esp_websocket_client.h>
 #include <time.h>
 #include <atomic>
-#include <stdarg.h>
 
 #if __has_include("relay_config.h")
 #include "relay_config.h"
@@ -21,11 +23,21 @@
 #else
 #include "eduroam_config.example.h"
 #endif
+#else
+#include <Preferences.h>
+#include <WebServer.h>
+#if __has_include("ap_config.h")
+#include "ap_config.h"
+#else
+#include "ap_config.example.h"
+#endif
+#endif
 
 namespace {
 HardwareSerial robotUART(1);
 constexpr int RX_PIN = 44, TX_PIN = 43;
-std::atomic<int> wifiDisconnectReason{0};
+constexpr uint32_t PicoPresenceTimeoutMs = 5000;
+constexpr uint32_t LiveMeasurementTimeoutMs = 2000;
 
 // The USB-UART bridge also listens on GPIO43. Write each line in one call
 // so diagnostics and Pico commands cannot interleave.
@@ -42,21 +54,27 @@ void connectionLog(const char *format, ...) {
   Serial.write(reinterpret_cast<const uint8_t *>(line), length + 2);
 }
 
+#ifdef RALF_USE_RELAY
+std::atomic<int> wifiDisconnectReason{0};
 bool wifiConfigured = false;
 bool networkReady = false;
 bool wifiWaitReported = false;
 bool relayClockWaitReported = false;
-bool relayStartupFailed = false;
+bool relayConfigInvalid = false;
 uint32_t wifiStarted = 0, firstWifiReady = 0;
 uint32_t clockSyncStarted = 0;
+uint32_t relayAttemptStarted = 0;
+uint32_t relayRetryStarted = 0;
+bool relayRetryPending = false;
 std::atomic<uint32_t> firstRelayReady{0};
+std::atomic<bool> relayEnded{false};
+std::atomic<bool> relayCleanupRunning{false};
 esp_websocket_client_handle_t relayClient = nullptr;
 String relayHeaders;
 QueueHandle_t requests = nullptr;
 constexpr size_t MaxRequest = 4096;
 constexpr uint32_t ConnectionWarningMs = 30000;
-constexpr uint32_t PicoPresenceTimeoutMs = 5000;
-constexpr uint32_t LiveMeasurementTimeoutMs = 2000;
+constexpr uint32_t RelayRetryMs = 2000;
 
 bool sendFrame(const String &id, char kind, const String &body = "") {
   String frame;
@@ -64,38 +82,40 @@ bool sendFrame(const String &id, char kind, const String &body = "") {
   frame += id;
   frame += kind;
   frame += body;
-  return esp_websocket_client_send_text(relayClient, frame.c_str(), frame.length(),
-                                         pdMS_TO_TICKS(700)) == static_cast<int>(frame.length());
+  const int written = esp_websocket_client_send_text(relayClient, frame.c_str(), frame.length(),
+                                                    pdMS_TO_TICKS(700));
+  if (written == static_cast<int>(frame.length())) return true;
+  connectionLog("[WSS] Envoi de la trame %c incomplet : %d/%u octets.",
+                kind, written, static_cast<unsigned>(frame.length()));
+  return false;
 }
 
 void onRelayEvent(void *, esp_event_base_t, int32_t eventId, void *eventData) {
   static char incoming[MaxRequest + 1];
   static size_t received = 0;
   static size_t expected = 0;
-  static bool wasConnected = false;
-  static bool failureReported = false;
   if (eventId == WEBSOCKET_EVENT_CONNECTED) {
     received = expected = 0;
-    wasConnected = true;
-    failureReported = false;
     const uint32_t now = millis();
     uint32_t zero = 0;
     firstRelayReady.compare_exchange_strong(zero, now);
-    connectionLog("[WSS] Connecte au Worker a %lu ms depuis le demarrage.",
-                  static_cast<unsigned long>(now));
+    connectionLog("[WSS] Connecte au Worker a %lu ms depuis le demarrage (WSS : %lu ms).",
+                  static_cast<unsigned long>(now),
+                  static_cast<unsigned long>(now - relayAttemptStarted));
   } else if (eventId == WEBSOCKET_EVENT_DISCONNECTED || eventId == WEBSOCKET_EVENT_CLOSED) {
-    if (wasConnected) {
-      connectionLog("[WSS] Deconnecte. Reconnexion automatique.");
-    } else if (!failureReported) {
-      connectionLog("[WSS] Echec de connexion au Worker. Reconnexion automatique.");
-    }
-    wasConnected = false;
-    failureReported = true;
-  } else if (eventId == WEBSOCKET_EVENT_ERROR && !failureReported) {
+    connectionLog("[WSS] %s. Nouvelle tentative apres %lu ms.",
+                  eventId == WEBSOCKET_EVENT_CLOSED ? "Connexion fermee" : "Liaison interrompue",
+                  static_cast<unsigned long>(RelayRetryMs));
+    relayEnded.store(true);
+  } else if (eventId == WEBSOCKET_EVENT_ERROR) {
     connectionLog("[WSS] Echec de communication avec le Worker.");
-    failureReported = true;
   } else if (eventId == WEBSOCKET_EVENT_DATA) {
     const auto *event = static_cast<const esp_websocket_event_data_t *>(eventData);
+    if (event->op_code == 8 && event->data_len >= 2 && event->payload_offset == 0) {
+      const auto *bytes = reinterpret_cast<const uint8_t *>(event->data_ptr);
+      connectionLog("[WSS] Fermeture demandee par le relais (code %u).",
+                    static_cast<unsigned>((bytes[0] << 8) | bytes[1]));
+    }
     if (event->op_code != 1 || event->data_len <= 0) return;
     if (event->payload_offset == 0) {
       received = 0;
@@ -116,12 +136,42 @@ void onRelayEvent(void *, esp_event_base_t, int32_t eventId, void *eventData) {
   }
 }
 
+void scheduleRelayRetry() {
+  relayRetryStarted = millis();
+  relayRetryPending = true;
+}
+
+void cleanUpRelay(void *client) {
+  // Give the SDK event callback time to return before destroying its client.
+  vTaskDelay(pdMS_TO_TICKS(20));
+  esp_websocket_client_destroy(static_cast<esp_websocket_client_handle_t>(client));
+  relayCleanupRunning.store(false);
+  vTaskDelete(nullptr);
+}
+
+void stopRelay() {
+  // Destroy can wait on the network task. Leave the loop free to service UART.
+  relayCleanupRunning.store(true);
+  if (xTaskCreate(cleanUpRelay, "relay_cleanup", 4096, relayClient, 1, nullptr) != pdPASS) {
+    relayCleanupRunning.store(false);
+    return;
+  }
+  relayClient = nullptr;
+  scheduleRelayRetry();
+}
+
+void discardRelayRequests() {
+  char *message;
+  while (xQueueReceive(requests, &message, 0) == pdTRUE) free(message);
+}
+
 void startRelay() {
-  if (relayClient || relayStartupFailed) return;
+  if (relayClient || relayCleanupRunning.load() || relayConfigInvalid ||
+      (relayRetryPending && millis() - relayRetryStarted < RelayRetryMs)) return;
   if (!relay::url[0] || !relay::token[0] || !relay::caPem[0] ||
       strncmp(relay::url, "wss://", 6) != 0) {
     connectionLog("[WSS] Echec : configuration du relais absente ou URL WSS invalide.");
-    relayStartupFailed = true;
+    relayConfigInvalid = true;
     return;
   }
   if (time(nullptr) < 1704067200) {
@@ -132,6 +182,13 @@ void startRelay() {
     return;
   }
 
+  if (!relayRetryPending) {
+    connectionLog("[WSS] Horloge disponible %lu ms apres l'obtention de l'IP.",
+                  static_cast<unsigned long>(millis() - clockSyncStarted));
+  }
+  relayAttemptStarted = millis();
+  discardRelayRequests();
+  relayEnded.store(false);
   connectionLog("[WSS] Tentative de connexion au Worker Cloudflare.");
   relayHeaders = String("Authorization: Bearer ") + relay::token + "\r\n";
   esp_websocket_client_config_t config = {};
@@ -140,12 +197,13 @@ void startRelay() {
   config.headers = relayHeaders.c_str();
   config.buffer_size = MaxRequest;
   config.task_stack = 16 * 1024;
+  config.disable_auto_reconnect = true;
   config.ping_interval_sec = 10;
   config.pingpong_timeout_sec = 15;
   relayClient = esp_websocket_client_init(&config);
   if (!relayClient) {
     connectionLog("[WSS] Echec d'initialisation du client.");
-    relayStartupFailed = true;
+    scheduleRelayRetry();
     return;
   }
   esp_err_t result = esp_websocket_register_events(
@@ -155,7 +213,7 @@ void startRelay() {
     connectionLog("[WSS] Echec de demarrage du client : %s.", esp_err_to_name(result));
     esp_websocket_client_destroy(relayClient);
     relayClient = nullptr;
-    relayStartupFailed = true;
+    scheduleRelayRetry();
   }
 }
 
@@ -201,11 +259,32 @@ bool configureWifi() {
                       sizeof(eduroam::caPem)), "Certificat CA") &&
          checkEsp(esp_wifi_sta_wpa2_ent_enable(), "WPA2-Enterprise");
 }
+#else
+WebServer localHttp(80);
+const IPAddress localAddress(192, 168, 4, 1);
+uint32_t firstWifiReady = 0;
+bool localHttpReady = false;
+
+String accessPointPassword() {
+  if (localWifi::password[0]) return localWifi::password;
+  Preferences settings;
+  if (!settings.begin("ralf-wifi")) return "";
+  String password = settings.getString("password", "");
+  if (!password.length()) {
+    char generated[17];
+    snprintf(generated, sizeof(generated), "%08lx%08lx",
+             static_cast<unsigned long>(esp_random()), static_cast<unsigned long>(esp_random()));
+    if (settings.putString("password", generated) == strlen(generated)) password = generated;
+  }
+  return password;
+}
+#endif
 }
 
 DashboardResponse server;
 
 uint32_t wifiReadyMs() { return firstWifiReady; }
+#ifdef RALF_USE_RELAY
 uint32_t relayReadyMs() { return firstRelayReady.load(); }
 
 void DashboardResponse::begin(const JsonDocument &input) {
@@ -257,6 +336,23 @@ void DashboardResponse::sendContent(const String &body) {
     start = end;
   }
 }
+#else
+uint32_t relayReadyMs() { return 0; }
+
+String DashboardResponse::arg(const char *name) const { return localHttp.arg(name); }
+bool DashboardResponse::hasArg(const char *name) const { return localHttp.hasArg(name); }
+String DashboardResponse::header(const char *name) const { return localHttp.header(name); }
+void DashboardResponse::sendHeader(const char *name, const String &value) {
+  localHttp.sendHeader(name, value);
+}
+void DashboardResponse::send(int status, const char *type, const String &body) {
+  if (!body.length()) localHttp.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  localHttp.send(status, type, body);
+}
+void DashboardResponse::sendContent(const String &body) {
+  if (body.length()) localHttp.sendContent(body);
+}
+#endif
 
 constexpr size_t LIMIT = 200;
 struct Entry { uint32_t id, ms; String json; };
@@ -425,6 +521,10 @@ void receiveData() {
             waiting = false;
             commandStatus = (doc["ok"] | false) ? "confirmee" : "refusee";
             commandDetail = doc["detail"] | "";
+            if (commandAction == "mission_settings") {
+              connectionLog("[Pico] Reglages %s apres %lu ms : %s.", commandStatus.c_str(),
+                            static_cast<unsigned long>(millis() - commandSent), commandDetail.c_str());
+            }
             if (commandAction == "trapdoor") appliedAngle = doc["angle"] | -1;
           }
         }
@@ -631,6 +731,7 @@ void dashboardRequest(const JsonDocument &request) {
 void setup() {
   Serial.begin(115200);
   setupRobot();
+#ifdef RALF_USE_RELAY
   WiFi.onEvent([](arduino_event_id_t, arduino_event_info_t info) {
     wifiDisconnectReason.store(info.wifi_sta_disconnected.reason);
   }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
@@ -646,14 +747,60 @@ void setup() {
   } else {
     connectionLog("[Wi-Fi] Echec de l'initialisation. WSS indisponible.");
   }
+#else
+  WiFi.persistent(false);
+  // Enable the radio before generating a password with esp_random().
+  if (!WiFi.mode(WIFI_AP)) {
+    connectionLog("[Wi-Fi] Impossible d'activer le point d'acces.");
+    return;
+  }
+  const String password = accessPointPassword();
+  if (password.length() < 8 || password.length() > 63 ||
+      !WiFi.softAPConfig(localAddress, localAddress, IPAddress(255, 255, 255, 0)) ||
+      !WiFi.softAP(localWifi::ssid, password.c_str())) {
+    WiFi.mode(WIFI_OFF);
+    connectionLog("[Wi-Fi] Echec du point d'acces. Verifier SSID et mot de passe.");
+    return;
+  }
+  const char *headers[] = {"Origin", "X-RALF-Token"};
+  localHttp.collectHeaders(headers, 2);
+  const auto serve = [](void (*handler)()) {
+    return [handler]() {
+      if (localHttp.hostHeader() != "192.168.4.1" &&
+          localHttp.hostHeader() != "192.168.4.1:80") {
+        sendError(403, "Adresse du tableau de bord invalide");
+        return;
+      }
+      if (localHttp.method() == HTTP_POST &&
+          localHttp.header("Origin") != "http://192.168.4.1") {
+        sendError(403, "Origine invalide");
+        return;
+      }
+      handler();
+    };
+  };
+  localHttp.on("/", HTTP_GET, serve([]() {
+    localHttp.sendHeader("Cache-Control", "no-store");
+    localHttp.send_P(200, "text/html; charset=utf-8", PAGE);
+  }));
+  localHttp.on("/data", HTTP_GET, serve(dataRequest));
+  localHttp.on("/mission.tsv", HTTP_GET, serve(downloadMission));
+  localHttp.on("/action", HTTP_POST, serve(actionRequest));
+  localHttp.on("/clear", HTTP_POST, serve(clearRequest));
+  localHttp.onNotFound([]() { sendError(404, "Route inconnue"); });
+  localHttp.begin();
+  firstWifiReady = millis();
+  localHttpReady = true;
+  connectionLog("[Wi-Fi] Point d'acces %s pret : http://192.168.4.1", localWifi::ssid);
+#endif
 }
 
 void loop() {
+  serviceRobot();
   if (picoOnline && millis() - lastRobotMessageMs > PicoPresenceTimeoutMs) {
     picoOnline = false;
     connectionLog("[Pico] Liaison UART perdue : aucune trame valide depuis 5 s.");
   }
-  serviceRobot();
   static bool uartWarningReported = false;
   if (!hasRobotMessage && !uartWarningReported && millis() >= 5000) {
     uartWarningReported = true;
@@ -661,6 +808,7 @@ void loop() {
                   static_cast<unsigned long>(uartBytes), static_cast<unsigned long>(uartJsonErrors),
                   static_cast<unsigned long>(uartOverflows));
   }
+#ifdef RALF_USE_RELAY
   const bool connected = wifiConfigured && WiFi.status() == WL_CONNECTED && WiFi.localIP();
   if (connected && !networkReady) {
     if (!firstWifiReady) firstWifiReady = millis();
@@ -670,7 +818,8 @@ void loop() {
     connectionLog("[WSS] Synchronisation NTP avant la connexion TLS.");
     clockSyncStarted = millis();
     relayClockWaitReported = false;
-    configTime(0, 0, "time.cloudflare.com", "pool.ntp.org");
+    relayRetryPending = false;
+    if (time(nullptr) < 1704067200) configTime(0, 0, "time.cloudflare.com", "pool.ntp.org");
   } else if (!connected && networkReady) {
     connectionLog("[Wi-Fi] Deconnecte (motif ESP-IDF : %d). Reconnexion automatique.",
                   wifiDisconnectReason.load());
@@ -683,6 +832,7 @@ void loop() {
     wifiWaitReported = true;
   }
   networkReady = connected;
+  if (relayClient && (!connected || relayEnded.load())) stopRelay();
   if (connected) startRelay();
 
   char *message = nullptr;
@@ -698,7 +848,8 @@ void loop() {
                     jsonError ? "invalide" : "valide", validId ? "valide" : "invalide",
                     fresh ? "valide" : "depassee ou absente");
     }
-    if (connected && relayClient && esp_websocket_client_is_connected(relayClient) &&
+    if (connected && relayClient && !relayEnded.load() &&
+        esp_websocket_client_is_connected(relayClient) &&
         !jsonError && validId && fresh) {
       server.begin(request);
       dashboardRequest(request);
@@ -706,5 +857,14 @@ void loop() {
     }
     free(message);
   }
+#else
+  if (localHttpReady) localHttp.handleClient();
+  static bool passwordReported = false;
+  if (localHttpReady && !passwordReported && Serial && !localWifi::password[0]) {
+    // Keep credentials on native USB only, off the Pico UART and Wi-Fi.
+    Serial.printf("[Wi-Fi] Mot de passe local : %s\n", accessPointPassword().c_str());
+    passwordReported = true;
+  }
+#endif
   delay(2);
 }

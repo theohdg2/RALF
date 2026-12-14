@@ -1,6 +1,6 @@
 # Télémétrie R.A.L.F.
 
-Le Raspberry Pi Pico mesure les capteurs, pilote le moteur et la trappe, et valide les commandes. L’ESP32-S3 reçoit les trames UART et transmet les réponses du tableau de bord au Worker Cloudflare via WSS. Le Pico peut lancer une mission au bouton lorsque la liaison UART est indisponible.
+Le Raspberry Pi Pico mesure les capteurs, pilote le moteur et la trappe, et valide les commandes. L’ESP32-S3 échange les trames UART avec le Pico et héberge le tableau de bord sur son propre réseau Wi-Fi. Le Pico peut lancer une mission au bouton lorsque la liaison UART est indisponible.
 
 Sur le port **USB natif** ou sur le port **USB–UART** de téléversement, le moniteur série à **115200 bauds** affiche les tentatives, connexions, échecs et déconnexions de l’ESP32 avec les préfixes `[Wi-Fi]` et `[WSS]`. Le Pico ignore ces lignes sur sa liaison UART et continue à traiter les commandes JSON. Après 30 secondes sans adresse IP ou sans synchronisation NTP, l’ESP32 signale le délai et poursuit l’attente. Ouvrir le moniteur puis redémarrer l’ESP32 pour voir les premiers messages.
 
@@ -18,7 +18,19 @@ La liaison utilise 115 200 bauds en 8N1. Le servo de la trappe est sur GP3. Les 
 
 Suivre l’[installation CircuitPython](../README.md#installation), puis connecter les deux cartes selon le tableau.
 
-### Déployer le relais Cloudflare
+### Accéder au tableau de bord en Wi-Fi local
+
+Installer PlatformIO puis flasher la variante par défaut depuis la racine du dépôt.
+
+```powershell
+pio run -d telemetry_esp32 -t upload
+```
+
+Au premier démarrage, l’ESP32 crée le réseau **RALF** et génère un mot de passe conservé en mémoire non volatile. Ouvrir le moniteur série à 115200 bauds sur le port **USB natif** de l’ESP32 pour lire le mot de passe. Pour définir ses propres identifiants avant compilation, copier `ap_config.example.h` vers `ap_config.h` dans `telemetry_esp32/include/` et saisir un mot de passe de 8 à 63 caractères. Git ignore ce fichier privé.
+
+Connecter le téléphone ou l’ordinateur au réseau **RALF**, rester connecté si le système détecte l’absence d’Internet, puis ouvrir `http://192.168.4.1`. Le Pico, le tableau de bord, les commandes et les exports fonctionnent avec cette liaison locale.
+
+### Déployer le relais Cloudflare pour l’accès distant
 
 Avec Node.js et un compte Cloudflare Workers, exécuter ces commandes depuis la racine du dépôt. Le fichier `wrangler.toml` déclare le Durable Object qui gère la connexion de l’ESP32.
 
@@ -33,7 +45,7 @@ Pop-Location
 
 Saisir les secrets aux invites de Wrangler. Utiliser un jeton généré pour l’ESP32 et un mot de passe distinct pour l’opérateur. Copier l’adresse HTTPS affichée au déploiement. Le tableau de bord s’ouvre à cette adresse avec l’identifiant `ralf` et le mot de passe opérateur.
 
-### Configurer et flasher l’ESP32-S3
+### Configurer et flasher la variante distante
 
 Depuis la racine du dépôt, créer les deux fichiers privés à partir des modèles lors de la première installation.
 
@@ -52,12 +64,18 @@ L’ESP32 rejoint **eduroam** en mode station, attend une adresse IP puis synchr
 Depuis la racine du dépôt, PlatformIO prend le dossier de l’ESP32 comme projet.
 
 ```powershell
-pio run -d telemetry_esp32
-pio run -d telemetry_esp32 -t upload
+pio run -d telemetry_esp32 -e esp32-s3-relay
+pio run -d telemetry_esp32 -e esp32-s3-relay -t upload
 pio device monitor -d telemetry_esp32 -b 115200
 ```
 
 Une fois la connexion WSS établie, ouvrir le tableau de bord et vérifier que le Pico est détecté. Basculer en DEV pour voir les mesures en direct.
+
+Pour mesurer le délai de connexion, ouvrir le moniteur série avant de redémarrer l’ESP32. La ligne `[Wi-Fi] Connecte` indique le délai d’obtention de l’IP. La ligne `[WSS] Horloge disponible` indique le temps écoulé depuis l’obtention de l’IP jusqu’à la disponibilité de l’heure. La ligne `[WSS] Connecte` donne le temps total et la durée de la tentative WSS réussie, qui comprend la résolution réseau, TLS et l’ouverture du WebSocket.
+
+Après une fermeture WSS ou une interruption de la liaison, l’ESP32 recrée le client après deux secondes si le Wi-Fi est disponible. Les requêtes encore en file côté ESP32 sont abandonnées. Le Worker libère les requêtes en attente dès qu’il constate la perte ou le remplacement de la connexion. Le tableau de bord reprend ses lectures au retour de l’ESP32. Si une commande a été interrompue, vérifier l’état du robot avant de la renvoyer.
+
+L’ESP32 continue à lire l’UART pendant le nettoyage d’une connexion WSS perdue. Pour une modification des paramètres, la ligne `[Pico] Reglages` donne le résultat confirmé par le Pico et le délai écoulé depuis l’envoi. Les messages `[WSS]` signalent aussi un envoi incomplet ou le code d’une fermeture reçue du relais, lorsqu’il est disponible.
 
 ## Mesures et phases
 
@@ -69,6 +87,10 @@ Le Pico démarre en **PROD**. Le tableau de bord et un appui long au repos perme
 - Chaque transition indique sa source. En validation duale, un secours par hauteur après la fenêtre affiche « secours ultrasons : validation optique absente ».
 
 ## Commandes et réglages
+
+La case **Vérifier la hauteur avant le départ** est active par défaut. Lorsqu’elle est décochée, un départ passe directement en approche. Le Pico joue un bip bref à chaque lot de réglages accepté. Un refus ou une retransmission du même identifiant reste silencieux.
+
+Pour chaque repère configuré en **Luminosité uniquement**, le Pico confirme le contraste sans lire l’URM09. Le tableau de bord et le relevé ne reçoivent alors aucune mesure de hauteur pour cette phase. Si le premier repère utilise ce mode, le départ ne dépend pas de la case de vérification de hauteur. En l’absence de repère optique, la limite `MAX_RUN_TIME_S` reste active.
 
 | Commande UART | Comportement |
 |---|---|
@@ -82,13 +104,13 @@ Le formulaire regroupe les cibles, les quatre puissances PWM, les réglages d’
 
 ## Protocole UART
 
-Si le Pico ne confirme pas une hauteur de départ au-dessus de la fenêtre du premier repère, le tableau de bord affiche le seuil requis et la dernière mesure disponible. Le tableau de bord affiche aussi les codes HTTP et les messages d’erreur textuels renvoyés par le Worker.
+Si le Pico ne confirme pas une hauteur de départ au-dessus de la fenêtre du premier repère, le tableau de bord affiche le seuil requis et la dernière mesure disponible. Le tableau de bord indique aussi le code HTTP et le message en cas d’erreur de requête.
 
 Les diagnostics série utilisent les fins de ligne CRLF. Le tableau de bord signale le Pico hors ligne après cinq secondes sans trame valide. Les mesures en direct restent considérées comme récentes pendant deux secondes. L’ESP32 envoie un ping WSS toutes les dix secondes pour maintenir la connexion au Worker au repos.
 
 L’ESP32 attend un objet JSON par ligne, terminé par LF. Le Pico envoie aussi des trames `status` en mode production. Sur le moniteur série, un message `[Pico]` confirme le premier JSON reconnu ou indique le nombre d’octets, d’erreurs JSON et de lignes trop longues après cinq secondes sans trame valide. Les compteurs figurent aussi dans `/data`, sous `uart`.
 
-Le Worker valide la méthode HTTP et transmet le chemin de la requête à l’ESP32. L’ESP32 renvoie les métadonnées, le corps et la fin de réponse avec les trames WSS `H`, `D` et `E`. La page récupère son jeton de session dans le champ `boot` de `/data` avant d’envoyer des commandes.
+La page récupère son jeton de session dans le champ `boot` de `/data` avant d’envoyer des commandes. En Wi-Fi local, les requêtes HTTP vont directement à l’ESP32. Dans la variante distante, le Worker valide la méthode HTTP et transmet la requête à l’ESP32, qui répond avec les trames WSS `H`, `D` et `E`.
 
 Les messages sont des objets JSON encodés en UTF-8 et terminés par un saut de ligne. Une commande doit tenir dans 1 024 octets avant le saut de ligne. Elle contient `type: "command"`, un `id` unique et une `action`. Exemple de demande de mode :
 

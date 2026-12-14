@@ -11,6 +11,10 @@ from ldr import brightness_percent
 BASE = pathlib.Path(__file__).resolve().parents[1]
 
 
+def adc_from_brightness(percent):
+    return round((100 - percent) * 4095 / 100) << 4
+
+
 class FakeClock:
     def __init__(self):
         self.t = 0.0
@@ -29,7 +33,7 @@ class FakeSensor:
     def get_value(self):
         if self.distance is None:
             return 0
-        return round((100 - self.distance.brightness) * 4095 / 100) << 4
+        return adc_from_brightness(self.distance.brightness)
 
 
 class FakeDistance:
@@ -88,6 +92,21 @@ def load_module(readings, brightness_fn=None, *, mode="CONTRAST_OR_DISTANCE", ov
 
 
 class IntelligenceTests(unittest.TestCase):
+    def test_start_height_check_can_be_disabled_without_disabling_sensor_safety(self):
+        engine, log, sensor, _, _ = load_module(
+            [-1] * 8, overrides={"START_HEIGHT_CHECK": 0, "ARMING_END_OFFSET_CM": 5})
+        starts = []
+
+        def report_start(phase):
+            starts.append(phase)
+            self.assertEqual(sensor.heights, [])
+
+        self.assertFalse(engine.run_intelligence(start_reporter=report_start))
+        self.assertEqual(starts, ["before_release"])
+        self.assertEqual([power for action, power in log if action == "motor"], [37])
+        self.assertIn(("error_leds", None), log)
+        self.assertIn(("stop", 0), log)
+
     def test_zero_arming_offset_starts_approach_immediately_after_validation(self):
         engine, log, _, _, _ = load_module(
             range(60, -1, -1), overrides={"MOTOR_POWER_ARMING": 19, "ARMING_END_OFFSET_CM": 0})
@@ -214,30 +233,29 @@ class IntelligenceTests(unittest.TestCase):
         self.assertAlmostEqual(brightness_percent(3000 << 4), 26.74, places=2)
 
     def test_tape_sequence_accepts_either_configured_order_at_all_markers(self):
-
-        for order, colors in (("white_black", (97.56, 26.74)), ("black_white", (26.74, 97.56))):
+        for order, colors in (("white_black", (100 << 4, 3000 << 4)),
+                              ("black_white", (3000 << 4, 100 << 4))):
             with self.subTest(order=order):
-                readings = [round(60 - i * 0.1, 1) for i in range(580)]
-
-                def brightness(h):
-                    for target in (20, 10, 5):
-                        if target + 0.5 <= h <= target + 0.8:
-                            return colors[0]
-                        if target + 0.1 <= h <= target + 0.4:
-                            return colors[1]
-                    return 60
-
                 for configured, expected in ((order, True), (
                         "black_white" if order == "white_black" else "white_black", False)):
-                    engine, _, _, _, _ = load_module(
-                        readings, brightness_fn=brightness,
+                    engine, _, height, _, _ = load_module(
+                        [-1],
                         overrides={"TAPE_ORDER": configured, "START_TRIGGER_MODE": "light",
-                                   "END_TRIGGER_MODE": "light", "STOP_TRIGGER_MODE": "light"})
+                                   "END_TRIGGER_MODE": "light", "STOP_TRIGGER_MODE": "light",
+                                   "MAX_RUN_TIME_S": 4})
+                    light = iter(([adc_from_brightness(60)] * 8 + [colors[0]] * 3 + [colors[1]] * 3) * 3)
+                    engine.brightness_sensor.get_value = lambda: next(light, adc_from_brightness(60))
                     transitions = []
+                    samples = []
                     self.assertEqual(engine.run_intelligence(
+                        sample_reporter=lambda *details: samples.append(details),
                         transition_reporter=lambda *details: transitions.append(details)), expected)
                     self.assertEqual([details[1] for details in transitions],
                                      ["luminosite uniquement"] * (3 if expected else 0))
+                    self.assertTrue(all(details[2] is None for details in transitions))
+                    self.assertTrue(samples)
+                    self.assertTrue(all(details[1:7] == (None,) * 6 for details in samples))
+                    self.assertEqual(height.heights, [])
 
     def test_dual_mode_waits_for_both_conditions_or_falls_back_after_window(self):
         for contrast in (True, False):
@@ -262,22 +280,29 @@ class IntelligenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "SECURITY_LEEWAY"):
             load_module([60], overrides={"START_TRIGGER_MODE": "dual", "SECURITY_LEEWAY": 2})
 
-    def test_light_only_stop_ignores_distance_threshold_and_reports_deltas(self):
+    def test_light_only_stop_ignores_height_and_reports_optical_margin(self):
         steps = [round(60 - i * 0.1, 1) for i in range(580)]
-        engine, _, height, _, _ = load_module(
-            steps, brightness_fn=lambda h: 90 if h <= 4.8 else 60,
-            overrides={"STOP_TRIGGER_MODE": "light"})
+        engine, log, height, _, _ = load_module(steps, overrides={"STOP_TRIGGER_MODE": "light"})
+        final_light = iter([60] * 8 + [90] * 3)
+        height_at_final = []
+
+        def transition(marker, *details):
+            transitions.append((marker, *details))
+            if marker == 2:
+                height_at_final.append(height.heights[-1])
+
+        engine.brightness_sensor.get_value = lambda: adc_from_brightness(
+            next(final_light, 90) if ("motor", 23) in log else 60)
         transitions = []
-        self.assertTrue(engine.run_intelligence(
-            transition_reporter=lambda *details: transitions.append(details)))
+        self.assertTrue(engine.run_intelligence(transition_reporter=transition))
         self.assertEqual(transitions[-1][:2], (3, "luminosite uniquement"))
-        self.assertLess(height.heights[-1], 5)
-        self.assertLess(transitions[-1][2], 0)
+        self.assertEqual(height.heights[-1], height_at_final[0])
+        self.assertIsNone(transitions[-1][2])
         self.assertGreater(transitions[-1][3], 0)
 
     def test_missing_optical_marker_aborts_without_advancing_phase(self):
         engine, log, _, _, _ = load_module(
-            range(60, -1, -1), overrides={"START_TRIGGER_MODE": "light"})
+            range(60, -1, -1), overrides={"START_TRIGGER_MODE": "light", "MAX_RUN_TIME_S": 1})
         transitions = []
         self.assertFalse(engine.run_intelligence(
             transition_reporter=lambda *details: transitions.append(details)))

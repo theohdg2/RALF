@@ -31,9 +31,9 @@ Lors de chaque transition de mission, le port série indique si le seuil ultraso
 
 ### Télémétrie et commandes UART
 
-Voir la [documentation de la télémétrie](docs/telemetry.md) pour le câblage, les trames UART et les exports. Le tableau de bord passe par le relais Cloudflare en WSS après connexion de l’ESP32 à eduroam.
+Par défaut, l’ESP32 crée le réseau Wi-Fi **RALF** et sert le tableau de bord à `http://192.168.4.1`. Le téléphone ou l’ordinateur se connecte directement à ce réseau. La variante PlatformIO `esp32-s3-relay` permet l’accès distant via eduroam et le relais Cloudflare. Voir la [documentation de la télémétrie](docs/telemetry.md) pour le câblage, la connexion et les exports.
 
-Le moniteur série affiche l’état des connexions Wi-Fi et WSS à 115200 bauds sur l’USB natif de l’ESP32 et sur le port USB–UART utilisé pour le téléversement.
+Le moniteur série à 115200 bauds affiche l’état du réseau et de l’UART. Avec la variante distante, il affiche aussi les délais d’obtention de l’IP, de synchronisation de l’heure et de connexion WSS.
 
 En développement, le Pico envoie des trames JSON avec la hauteur, la luminosité, la phase et l’état de la trappe, au plus cinq fois par seconde. Relier GP0 (TX) à ESP RX44, GP1 (RX) à ESP TX43 et les masses. La liaison fonctionne à 115200 bauds et les broches sont réglables dans `settings.toml`.
 
@@ -41,9 +41,11 @@ Le Pico publie son état de liaison environ une fois par seconde dans les deux m
 
 Au repos, le tableau de bord peut commander la trappe. Le bouton utilise `TRAPDOOR_OPEN_ANGLE`. Le curseur affiche 0–90° et transmet l’angle du servo après ajout de 90°. Pendant le glissement, le tableau de bord conserve la dernière consigne en attendant la confirmation précédente. Le Pico refuse la commande pendant une mission ou un arrêt d’urgence et ferme la trappe avant le départ.
 
-Sous le résumé, le formulaire des paramètres de mission permet de régler les hauteurs d’ouverture, de fermeture et d’arrêt et les trois puissances PWM. Le Pico charge les valeurs affichées via la trame d’état et valide le lot au repos. Chaque repère peut utiliser les ultrasons, la luminosité ou les deux. Avec « Les deux (premier seuil) », le premier seuil confirmé déclenche la phase. « Validation des deux » exige que les ultrasons et la luminosité confirment le repère au même tour. Si le robot descend sous la fenêtre sans validation optique, la médiane doit aussi avoir atteint le seuil ultrasonique de la phase pour que le secours déclenche l’action. La télémétrie indique alors « secours ultrasons : validation optique absente ». En luminosité seule, dépasser la fenêtre optique sans confirmation provoque un arrêt de sécurité. Les fenêtres, les seuils et le nombre de confirmations se règlent depuis le formulaire. Le tableau de bord affiche la cause de chaque transition dans les deux modes et les deltas de mesure en développement. Le journal et son export TXT reprennent les mêmes seuils, deltas et confirmations pour chaque trame de diagnostic. Les modifications restent en mémoire jusqu’au redémarrage du Pico. Pour rendre une valeur permanente, modifier `settings.toml`.
+Sous le résumé, le formulaire des paramètres de mission permet de régler les hauteurs d’ouverture, de fermeture et d’arrêt et les trois puissances PWM. Le Pico charge les valeurs affichées via la trame d’état et valide le lot au repos. Chaque repère peut utiliser les ultrasons, la luminosité ou les deux. Avec « Les deux (premier seuil) », le premier seuil confirmé déclenche la phase. « Validation des deux » exige que les ultrasons et la luminosité confirment le repère au même tour. Si le robot descend sous la fenêtre sans validation optique, la médiane doit aussi avoir atteint le seuil ultrasonique de la phase pour que le secours déclenche l’action. La télémétrie indique alors « secours ultrasons : validation optique absente ». En mode `light`, le Pico ignore les ultrasons pendant la phase et cherche le contraste sur tout le trajet. Le premier repère en mode `light` désactive aussi la vérification de hauteur avant le départ. Les fenêtres, les seuils et le nombre de confirmations se règlent depuis le formulaire. Le tableau de bord affiche la cause de chaque transition dans les deux modes et les deltas de mesure en développement. Le journal et son export TXT reprennent les mêmes seuils, deltas et confirmations pour chaque trame de diagnostic. Les modifications restent en mémoire jusqu’au redémarrage du Pico. Pour rendre une valeur permanente, modifier `settings.toml`.
 
 ### Armement et enregistrement des missions
+
+La case **Vérifier la hauteur avant le départ** est cochée par défaut. Décochée, elle fait passer directement en approche à la demande de départ. Le filtrage des mesures et les arrêts de sécurité restent actifs pendant la mission. Le Pico émet un bip court lorsqu’il accepte les réglages envoyés par le tableau de bord. Pour choisir le comportement au redémarrage, utiliser `START_HEIGHT_CHECK = 1` ou `0` dans `settings.toml`.
 
 Par défaut, `ARMING_END_OFFSET_CM = 0`. Dès que trois mesures valides et cohérentes confirment que le robot est au-dessus de la fenêtre du premier repère, il passe en approche avec `MOTOR_POWER_BEFORE_RELEASE`. Un décalage positif réactive la descente à `MOTOR_POWER_ARMING` jusqu’à la hauteur du premier repère augmentée de ce décalage. Le formulaire permet de régler ces deux valeurs et le délai de validation initial.
 
@@ -58,7 +60,7 @@ L’ESP enregistre jusqu’à 2 048 lignes pour la dernière mission, en DEV com
 
 Sous Windows, `migration.bat` copie les fichiers vers `D:\`. Vérifier que ce lecteur correspond au volume `CIRCUITPY` ou adapter la destination du script. Les bibliothèques de `lib/` sont à copier lors de l’installation initiale. Pour les essais UART sur banc, sauvegarder le programme de mission et copier `code_demo.py` sous le nom `code.py` sur le Pico.
 
-Suivre ensuite le [guide de télémétrie](docs/telemetry.md#câblage-et-installation) pour câbler et flasher l’ESP32-S3, déployer le Worker Cloudflare et ouvrir le tableau de bord. Le Pico échange des trames UART avec l’ESP32, qui se connecte au relais via eduroam et WSS.
+Suivre ensuite le [guide de télémétrie](docs/telemetry.md#câblage-et-installation) pour câbler et flasher l’ESP32-S3, puis accéder au tableau de bord par Wi-Fi.
 
 ### Brochage
 
@@ -87,7 +89,7 @@ MOTOR_POWER_DURING_RELEASE = 100
 MOTOR_POWER_AFTER_RELEASE = 100
 ```
 
-Les valeurs autorisées sont **strictement supérieures à 0 et inférieures ou égales à 100**. Il s'agit de commandes PWM en pourcentage, **pas de vitesses physiques** ; 0 % ne garantit pas un freinage mécanique du robot sur un câble incliné.
+Les puissances de mission sont comprises entre **plus de 0 et 100 %**, et 0 % correspond à l’arrêt. Ce pourcentage représente une commande PWM. Pour la descente, le Pico applique le signe négatif au pilote moteur. Une consigne de 100 % donne donc `-100` au pilote. L’arrêt à 0 % ne garantit pas un freinage mécanique sur un câble incliné.
 
 ### Positions et détection
 
@@ -136,7 +138,7 @@ Sous Windows, si `python` ne fonctionne pas :
 py -m unittest discover -s tests -v
 ```
 
-Les 48 tests couvrent notamment la détection optique, les commandes UART, la calibration du servo et la reproductibilité du simulateur.
+Les tests couvrent notamment la détection optique, les commandes UART, la calibration du servo et la reproductibilité du simulateur.
 
 ## Simulations à trois repères
 

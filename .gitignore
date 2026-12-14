@@ -15,6 +15,7 @@ boot_out.txt
 .env.*
 eduroam_config.h
 relay_config.h
+ap_config.h
 logs.txt
 __pycache__/
 *.pyc

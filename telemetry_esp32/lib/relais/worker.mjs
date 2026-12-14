@@ -59,6 +59,7 @@ export class Relay extends DurableObject {
     if (url.pathname === "/device") {
       const { 0: client, 1: device } = new WebSocketPair();
       for (const previous of this.ctx.getWebSockets("device")) {
+        this.failPending(previous);
         previous.close(4000, "Connexion remplacée");
       }
       this.ctx.acceptWebSocket(device, ["device"]);
@@ -115,9 +116,26 @@ export class Relay extends DurableObject {
 
   finish(id, response) {
     const entry = this.pending.get(id);
+    if (!entry) return;
     this.pending.delete(id);
     clearTimeout(entry.timer);
     entry.resolve(response);
+  }
+
+  failPending(device) {
+    for (const [id, entry] of this.pending) {
+      if (entry.device === device) {
+        this.finish(id, new Response("ESP32 déconnecté", { status: 503 }));
+      }
+    }
+  }
+
+  webSocketClose(device) {
+    this.failPending(device);
+  }
+
+  webSocketError(device) {
+    this.failPending(device);
   }
 
   webSocketMessage(device, message) {
