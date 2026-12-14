@@ -1,4 +1,4 @@
-"""Tests sur PC par simulation des lectures et actionneurs (aucun matériel requis)."""
+"""Tests de la logique de mission avec des doublures de capteurs et d’actionneurs."""
 import contextlib
 import io
 import importlib.util

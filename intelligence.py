@@ -193,9 +193,35 @@ class Intelligence:
         print("Dernieres lectures (hauteur du cable en cm, luminosite en %) :", samples)
         set_trapdoor_position(90)  # position de sécurité pour le transport
         error_leds_state()
-        for i in range(3):
+        for _ in range(3):
             play_music(AvailableMusics.INIT_ERROR)
             time.sleep(0.5)
+
+    def _marker_geometry(self, phase):
+        """Cible, demi-fenêtre, seuil ultrasonique et début de calibration."""
+        window = self.brightness_detection_window
+        if phase == self.BEFORE_RELEASE:
+            target = self.start_propagation_height
+            calibration_ceiling = float("inf")
+        elif phase == self.DURING_RELEASE:
+            target = self.end_propagation_height
+            calibration_ceiling = self.start_propagation_height - self.security_leeway
+        else:
+            target = self.stop_propagation_height
+            window = self.stop_brightness_detection_window
+            calibration_ceiling = self.end_propagation_height - self.security_leeway
+
+        distance_threshold = target if phase == self.AFTER_RELEASE else target - self.security_leeway
+        return target, window, distance_threshold, calibration_ceiling
+
+    def _optical_threshold_and_margin(self, brightness, reference, black_confirmed):
+        if reference is None or reference <= 0 or not self._valid_brightness(brightness):
+            return None, None
+        if black_confirmed:
+            threshold = reference * (1 + self.brightness_rise_detection / 100)
+            return threshold, brightness - threshold
+        threshold = reference * (1 - self.brightness_drop_detection / 100)
+        return threshold, threshold - brightness
 
     def run_intelligence(self, sample_reporter=None, transition_reporter=None):
         """Retourne True en fin de mission, False en urgence.
@@ -211,8 +237,9 @@ class Intelligence:
         last_median_height = None
         consecutive_invalid = 0
         brightness_confirmations = 0
-        first_band_confirmed = False
+        black_confirmed = False
         try:
+            target, window, distance_threshold, calibration_ceiling = self._marker_geometry(phase)
             start_time = time.monotonic()
             next_report_at = start_time
             set_mission_leds(255, 255, 0)  # Jaune
@@ -229,61 +256,43 @@ class Intelligence:
                 if len(recent_samples) > 3:
                     recent_samples.pop(0)
 
+                rejection = None
+                jump = None
                 if current_height is None:
+                    rejection = "mesures ultrasoniques invalides"
+                else:
+                    distance_history.append(current_height)
+                    if len(distance_history) > self.distance_samples:
+                        distance_history.pop(0)
+                    if len(distance_history) < self.distance_samples:
+                        continue
+
+                    median_height = sorted(distance_history)[1]
+                    if last_median_height is not None:
+                        # Borne la tolérance après plusieurs lectures rejetées.
+                        allowed_change = min(
+                            self.max_height_change_cm_per_reading * (consecutive_invalid + 1),
+                            self.max_median_jump_cm,
+                        )
+                        if abs(median_height - last_median_height) > allowed_change:
+                            rejection = "variation de distance incoherente"
+                            jump = (last_median_height, median_height, allowed_change)
+
+                if rejection is not None:
                     consecutive_invalid += 1
                     distance_history.clear()
                     brightness_confirmations = 0
-                    first_band_confirmed = False
+                    black_confirmed = False
                     if consecutive_invalid >= self.max_invalid_readings:
-                        self._run_emergency_actions("mesures ultrasoniques invalides", recent_samples)
+                        self._run_emergency_actions(rejection, recent_samples, jump)
                         return False
                     continue
-
-                distance_history.append(current_height)
-                if len(distance_history) > self.distance_samples:
-                    distance_history.pop(0)
-                if len(distance_history) < self.distance_samples:
-                    continue
-
-                median_height = sorted(distance_history)[1]
-                if last_median_height is not None:
-                    # Plafond absolu : après plusieurs échecs, un saut aberrant
-                    # ne doit pas devenir arbitrairement acceptable.
-                    allowed_change = min(
-                        self.max_height_change_cm_per_reading * (consecutive_invalid + 1),
-                        self.max_median_jump_cm,
-                    )
-                    if abs(median_height - last_median_height) > allowed_change:
-                        consecutive_invalid += 1
-                        distance_history.clear()
-                        brightness_confirmations = 0
-                        first_band_confirmed = False
-                        if consecutive_invalid >= self.max_invalid_readings:
-                            self._run_emergency_actions(
-                                "variation de distance incoherente", recent_samples,
-                                (last_median_height, median_height, allowed_change),
-                            )
-                            return False
-                        continue
 
                 last_median_height = median_height
                 consecutive_invalid = 0
 
-                window = self.brightness_detection_window
-                if phase == self.BEFORE_RELEASE:
-                    target = self.start_propagation_height
-                    can_calibrate = median_height > target + max(self.security_leeway, window)
-                elif phase == self.DURING_RELEASE:
-                    target = self.end_propagation_height
-                    can_calibrate = (self.start_propagation_height - self.security_leeway
-                                     > median_height > target + max(self.security_leeway, window))
-                else:
-                    target = self.stop_propagation_height
-                    window = self.stop_brightness_detection_window
-                    can_calibrate = (self.end_propagation_height - self.security_leeway
-                                     > median_height > target + max(self.security_leeway, window))
-
-                # Référence adaptée à chaque phase, sans hypothèse sur la lumière ambiante.
+                calibration_floor = target + max(self.security_leeway, window)
+                can_calibrate = calibration_floor < median_height < calibration_ceiling
                 if brightness_reference is None and self._valid_brightness(current_brightness):
                     if can_calibrate:
                         brightness_history.append(current_brightness)
@@ -295,32 +304,22 @@ class Intelligence:
                 window_low = target - window
                 window_high = target + window
                 in_zone = window_low <= median_height <= window_high
-                final_phase = phase == self.AFTER_RELEASE
-                distance_threshold = target if final_phase else target - self.security_leeway
                 distance_triggered = median_height <= distance_threshold
 
-                optical_threshold = None
-                optical_margin = None
-                expected_band = "white" if first_band_confirmed else "black"
-                if (brightness_reference is not None and brightness_reference > 0
-                        and self._valid_brightness(current_brightness)):
-                    if first_band_confirmed:
-                        optical_threshold = brightness_reference * (1 + self.brightness_rise_detection / 100)
-                        optical_margin = current_brightness - optical_threshold
-                    else:
-                        optical_threshold = brightness_reference * (1 - self.brightness_drop_detection / 100)
-                        optical_margin = optical_threshold - current_brightness
+                expected_band = "white" if black_confirmed else "black"
+                optical_threshold, optical_margin = self._optical_threshold_and_margin(
+                    current_brightness, brightness_reference, black_confirmed)
 
                 if not in_zone or optical_margin is None:
-                    first_band_confirmed = False
+                    black_confirmed = False
                     brightness_confirmations = 0
                 elif optical_margin >= 0:
                     brightness_confirmations += 1
                 else:
                     brightness_confirmations = 0
                 brightness_triggered = brightness_confirmations >= self.brightness_confirm_samples
-                if brightness_triggered and not first_band_confirmed:
-                    first_band_confirmed = True
+                if brightness_triggered and not black_confirmed:
+                    black_confirmed = True
                     brightness_confirmations = 0
                     brightness_triggered = False
 
@@ -356,15 +355,12 @@ class Intelligence:
                     self._run_stop_actions()
                     return True
 
-                # Conserver la continuité du filtre ultrasonique entre phases.
-                # Effacer uniquement la référence optique entre repères.
+                # La médiane garde son historique. La calibration optique est propre à chaque repère.
+                target, window, distance_threshold, calibration_ceiling = self._marker_geometry(phase)
                 brightness_history.clear()
                 brightness_reference = None
-                first_band_confirmed = False
+                black_confirmed = False
                 brightness_confirmations = 0
-                consecutive_invalid = 0
-                # Conserver distance_history et last_median_height : des lectures
-                # valides antérieures restent utiles pour détecter un saut aberrant.
         except Exception as exc:
             self._run_emergency_actions(str(exc), recent_samples)
             return False

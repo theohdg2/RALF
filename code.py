@@ -53,13 +53,25 @@ def is_long_start_press(hold_seconds):
     return False
 
 
+def wait_for_button_release(button):
+    while is_button_pressed(button):
+        time.sleep(0.05)
+
+
+def stop_and_close_trapdoor():
+    stop()
+    try:
+        set_trapdoor_position(90)
+    except Exception:
+        pass
+
+
 def wait_for_error_reset():
     """Attend un nouvel appui long avant de réinitialiser."""
     button = settings.start_button
     hold_seconds = settings.ERROR_RESET_HOLD_S
     print("Maintenir le bouton de demarrage", hold_seconds, "s pour reinitialiser.")
-    while is_button_pressed(button):
-        time.sleep(0.05)
+    wait_for_button_release(button)
     while True:
         if is_button_pressed(button) and is_long_start_press(hold_seconds):
             print("Reinitialisation demandee.")
@@ -81,11 +93,7 @@ def loop():
         except Exception as exc:
             print("Erreur d'execution :", exc)
             success = False
-            stop()
-            try:
-                set_trapdoor_position(90)
-            except Exception:
-                pass
+            stop_and_close_trapdoor()
 
         if not success:
             print("Mission interrompue.")
@@ -94,8 +102,7 @@ def loop():
         print("Mission terminee.")
         waiting_leds_state()
         # Anti-redémarrage si le bouton reste appuyé.
-        while is_button_pressed(settings.start_button):
-            time.sleep(0.05)
+        wait_for_button_release(settings.start_button)
 
 
 def main():
@@ -105,16 +112,11 @@ def main():
             print("Robot initialise. En attente du bouton.")
             initialized_leds_state()
             time.sleep(0.5)
-            while is_button_pressed(settings.start_button):
-                time.sleep(0.05)
+            wait_for_button_release(settings.start_button)
             try:
                 loop()
             except Exception as exc:
-                stop()
-                try:
-                    set_trapdoor_position(90)
-                except Exception:
-                    pass
+                stop_and_close_trapdoor()
                 print("Erreur fatale :", exc)
         stop()
         error_leds_state()

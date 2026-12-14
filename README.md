@@ -89,7 +89,7 @@ Les hauteurs saisies sont celles du câble au-dessus du sol. Le capteur est plac
 
 ## Tests sur ordinateur (Python)
 
-Le dossier `tests/` couvre `intelligence.py`, la configuration matérielle et le simulateur au moyen de doubles. Il n'exige ni carte Pico ni bibliothèques matérielles pour ces tests. **Python 3.11 ou plus récent** est requis (`tomllib`).
+Le dossier `tests/` couvre `intelligence.py` et la configuration matérielle au moyen de doublures. Il n'exige ni carte Pico ni bibliothèques matérielles pour ces tests. **Python 3.11 ou plus récent** est requis (`tomllib`).
 
 Depuis la **racine du projet**, dans le dossier contenant `intelligence.py`, `settings.toml` et `tests/` :
 
@@ -103,38 +103,7 @@ Sous Windows, si `python` ne fonctionne pas :
 py -m unittest discover -s tests -v
 ```
 
-Les 29 tests passent, dont la séquence optique, la calibration du servo et la reproductibilité du simulateur.
-
-## Simulations à trois repères
-
-Le fichier **`simulation.py` exécute la classe réelle `Intelligence`** de `intelligence.py`,
-avec un faux capteur ultrasonique, un faux capteur lumineux, un moteur et une horloge simulés.
-Il ne reproduit donc pas manuellement une deuxième version de l'algorithme.
-
-Le simulateur produit un CSV par campagne et un bilan JSON. Voir [les campagnes archivées](docs/simulations.md).
-
-### Paramètres du simulateur
-
-| Option | Valeur par défaut | Rôle |
-|---|---:|---|
-| `--profile standard` ou `--profile stress` | `standard` | Niveau de bruit et de fausses lectures |
-| `--count` | 1 000 | Nombre de descentes |
-| `--seed` | 0 | Première seed, rejouable à l'identique |
-| `--speed` | 2,0 cm/s | Vitesse **supposée** à 100 % de PWM |
-| `--marker-half-width` | 0,6 cm | Demi-largeur simulée des scotchs |
-| `--final-marker bright/dark/none` | `bright` | Contraste du dernier repère ou absence de scotch |
-| `--initial-height` | 255 cm | Hauteur de départ simulée |
-| `--settings` | `settings.toml` avec cibles simulées à 185, 165 et 140 cm | Un chemin explicite conserve les hauteurs du TOML fourni |
-| `--output` | `results/...csv` | Emplacement du journal des essais |
-| `--show-failures` | 5 | Nombre maximal de seeds non conformes affichées |
-| `--verbose` | désactivé | Actions et hauteurs détaillées, pour 1 seed de préférence |
-
-Le simulateur applique les puissances de `settings.toml` à sa vitesse de déplacement **supposée proportionnelle au PWM**.
-Le modèle suppose un arrêt instantané et représente chaque repère par un seul ruban, avec un ruban clair par défaut au troisième. Le parcours physique comporte deux bandes par repère.
-
-Les statistiques de 200 000 descentes conservées dans [docs/simulations.md](docs/simulations.md)
-concernent **l'ancien simulateur à deux repères** et ne sont pas comparables directement à ces campagnes.
-
+Les 28 tests couvrent notamment la séquence optique, les arrêts de sécurité et la calibration du servo.
 
 ## Sécurité et limites
 
@@ -161,8 +130,6 @@ utils.py                    Commandes moteur, capteurs, LED, musique
 servo.py                    Adaptation du servo de trappe
 available_musics.py         Mélodies du buzzer
 lib/wumons/motor.py         Pilote PWM du moteur
-simulation.py               Campagnes à trois repères sur la vraie Intelligence (Python PC)
 tests/                      Tests unitaires (Python sur PC)
 docs/intelligence.md        Description détaillée des trois phases
-docs/simulations.md         Résultats historiques et limites de validité
 ```

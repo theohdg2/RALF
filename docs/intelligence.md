@@ -34,8 +34,6 @@ flowchart TD
 
 La validation des trois repères combine la séquence optique noir puis blanc et le seuil ultrasonique au même tour. Sous la fenêtre optique, le seuil ultrasonique peut déclencher le secours.
 
-Avec `ARMING_END_OFFSET_CM = 0` par défaut, le robot applique la puissance d’approche dès la confirmation de la hauteur à l’arrêt. Un décalage positif permet d’utiliser la puissance d’armement jusqu’à la hauteur cible de début augmentée de ce décalage.
-
 ## 2. Détection des repères
 
 Les hauteurs saisies sont celles du câble au-dessus du sol. Le capteur est placé `SENSOR_BELOW_CABLE_CM` plus bas (16 cm dans la configuration livrée). Le Pico ajoute ce décalage à chaque lecture valide avant le filtrage, au repos comme en mission. Par exemple, une lecture de 164 cm devient une hauteur de câble de 180 cm. La console utilise cette référence. Le décalage se règle dans `settings.toml`.
@@ -83,7 +81,7 @@ La trappe se ferme à 90° et s’ouvre à 135° par défaut. Le pilote de la tr
 - Vérification des capteurs, des puissances, de l’ouverture de la trappe (de 90° à 180°, bornes incluses) et des seuils avant le lancement.
 - Intervalle de lecture demandé : `SENSOR_READ_INTERVAL_S = 0.005` s. La fréquence réelle dépend aussi de l'exécution et des accès I²C.
 - Durée maximale de 300 s avec le TOML livré et de 120 s si la clé est absente.
-- `run_intelligence()` retourne `True` en fin normale, `False` après arrêt de sécurité et `None` si la hauteur de départ reste non confirmée.
+- `run_intelligence()` retourne `True` en fin normale et `False` après un arrêt de sécurité.
 - La commande de trappe attend 0,5 s avant le changement de puissance aux deux premiers repères. À l’arrivée, le moteur s’arrête avant la mélodie. En urgence, le moteur s’arrête avant la tentative de fermeture et la signalisation.
 - Un `finally` arrête le moteur et tente de fermer la trappe, y compris sur exception.
 - Après un arrêt d’urgence, la réinitialisation commence dès qu’un nouvel appui continu atteint le seuil de 2 s. Une pression distincte démarre la mission. Le port série affiche jusqu’à trois couples hauteur brute et luminosité. Pour un saut incohérent, il affiche aussi `100 × (médiane rejetée − dernière médiane valide) / dernière médiane valide`, lorsque la référence est non nulle.
@@ -102,6 +100,6 @@ Depuis la racine du dépôt, avec **Python 3.11 ou supérieur** :
 python -m unittest discover -s tests -v
 ```
 
-Les 29 tests passent, dont la séquence optique, la calibration du servo et la reproductibilité du simulateur.
+Les 28 tests couvrent notamment la séquence optique, les arrêts de sécurité et la calibration du servo.
 
-Pour l'installation et l'ensemble des paramètres, voir [README.md](../README.md). Les résultats des campagnes à deux et trois repères sont conservés dans [simulations.md](simulations.md).
+Pour l’installation et l’ensemble des paramètres, voir le [README](../README.md).
