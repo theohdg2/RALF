@@ -131,7 +131,7 @@ L’ESP peut renvoyer une commande avec le même identifiant s’il attend sa r�
 
 ## Journal et relevé de mission
 
-Le journal de la page affiche les 200 derniers messages conservés par l’ESP, y compris les seuils et deltas disponibles. Le bouton **Exporter en TXT** exporte les messages affichés en texte et en JSON.
+Le journal affiche les 200 derniers messages par défaut, y compris les seuils et deltas disponibles. Le menu **Lignes affichées** permet de choisir 50, 100, 200, 500 ou **Infini**. L’ESP32 conserve les 200 derniers messages. Un onglet peut afficher davantage de lignes en gardant les messages reçus pendant son ouverture. Recharger la page, redémarrer l’ESP32 ou effacer le journal réinitialise cet historique local. Le **Défilement automatique** rejoint les derniers messages et le bouton **Exporter en TXT** exporte les lignes affichées en texte et en JSON.
 
 L’ESP conserve séparément en **RAM** jusqu’à **2 048 lignes** de la dernière mission en DEV ou PROD. Après la fin de mission, **Télécharger la mission (TSV)** produit un fichier tabulé avec les mesures, les transitions, le résultat, les réglages au départ et le nombre de lignes excédentaires. Le relevé est remplacé au départ suivant et disparaît si l’ESP redémarre.
 
