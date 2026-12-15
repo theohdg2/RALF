@@ -3,9 +3,11 @@ import contextlib
 import io
 import importlib.util
 import pathlib
+import runpy
 import sys
 import types
 import unittest
+from unittest.mock import patch
 
 BASE = pathlib.Path(__file__).resolve().parents[1]
 
@@ -51,10 +53,9 @@ def load_module(readings, brightness_fn=None, *, overrides=None):
         STOP_PROPAGATION_HEIGHT=5, SECURITY_LEEWAY=1,
         MOTOR_POWER_BEFORE_RELEASE=37, MOTOR_POWER_DURING_RELEASE=61,
         MOTOR_POWER_AFTER_RELEASE=23,
-        BRIGHTNESS_DROP_DETECTION=30, MAX_INVALID_READINGS=8,
+        BRIGHTNESS_WHITE_MAX_PERCENT=15, MAX_INVALID_READINGS=8,
         DISTANCE_SAMPLES=3, MAX_HEIGHT_CHANGE_CM_PER_READING=2,
-        MAX_MEDIAN_JUMP_CM=4, BRIGHTNESS_SAMPLES=20,
-        BRIGHTNESS_CONFIRM_SAMPLES=2, MIN_BRIGHTNESS_SAMPLES=5,
+        MAX_MEDIAN_JUMP_CM=4, BRIGHTNESS_CONFIRM_SAMPLES=2,
         BRIGHTNESS_DETECTION_WINDOW=1, TRAPDOOR_OPEN_ANGLE=135, TRAPDOOR_CLOSED_ANGLE=90,
         SENSOR_READ_INTERVAL_S=0.05, MAX_RUN_TIME_S=100,
     )
@@ -86,6 +87,24 @@ def load_module(readings, brightness_fn=None, *, overrides=None):
 
 
 class IntelligenceTests(unittest.TestCase):
+    def test_idle_and_mission_use_direct_ldr_scaling(self):
+        with patch.dict(sys.modules):
+            engine, _, _, _, _ = load_module([60])
+            sys.modules["settings"] = types.SimpleNamespace(
+                AvailableMusics=object, DFRobot_URM09=FakeDistance,
+                brightness_sensor=engine.brightness_sensor, motor=object(),
+                trapdoor=object(), wumons_leds=object(), wumons_music_player=object(),
+            )
+            sys.modules["wumons"] = types.SimpleNamespace(Sensor=FakeSensor, i2c=None)
+            get_brightness = runpy.run_path(str(BASE / "utils.py"))["get_brightness"]
+
+        for value in (0, 100, 3000, 48000, 65535):
+            with self.subTest(value=value):
+                engine.brightness_sensor.get_value = lambda: value
+                expected = value * 100 / 65535
+                self.assertEqual(get_brightness(), expected)
+                self.assertEqual(engine._read_brightness(), expected)
+
     def test_starts_in_approach_before_reading_height(self):
         engine, log, sensor, _, module = load_module(range(60, -1, -1))
         forward = module.forward
@@ -140,17 +159,14 @@ class IntelligenceTests(unittest.TestCase):
         self.assertTrue(any(v <= 5 for v in height.heights if isinstance(v, int)))
         self.assertLess(height.heights[-1], 10)
 
-    def test_fixed_order_and_dual_validation_at_all_markers(self):
-        for black_first in (True, False):
-            with self.subTest(black_first=black_first):
+    def test_white_only_and_dual_validation_at_all_markers(self):
+        for marker_brightness in (400 * 100 / 4095, 2350 * 100 / 4095):
+            with self.subTest(marker_brightness=marker_brightness):
                 steps = [round(60 - i * 0.1, 1) for i in range(580)]
 
                 def brightness(height):
-                    for target in (20, 10, 5):
-                        if target + 0.5 <= height <= target + 0.8:
-                            return 20 if black_first else 90
-                        if target - 1.2 <= height <= target + 0.1:
-                            return 90 if black_first else 20
+                    if any(target - 1.2 <= height <= target + 0.1 for target in (20, 10, 5)):
+                        return marker_brightness
                     return 60
 
                 engine, _, _, _, _ = load_module(steps, brightness_fn=brightness)
@@ -158,22 +174,21 @@ class IntelligenceTests(unittest.TestCase):
                 self.assertTrue(engine.run_intelligence(
                     transition_reporter=lambda *details: transitions.append(details)))
                 self.assertEqual([event[0] for event in transitions], [1, 2, 3])
+                is_white = marker_brightness <= 15
                 self.assertEqual([event[1] for event in transitions], [
-                    "ultrasons et luminosite" if black_first
+                    "ultrasons et luminosite" if is_white
                     else "secours ultrasons : validation optique absente"
                 ] * 3)
                 self.assertTrue(all(event[2] <= 0 for event in transitions))
-                if black_first:
+                if is_white:
                     self.assertTrue(all(event[3] >= 0 for event in transitions))
 
     def test_optical_confirmation_alone_waits_for_ultrasonic_threshold(self):
         steps = [round(60 - i * 0.1, 1) for i in range(580)]
 
         def brightness(height):
-            if 20.5 <= height <= 20.8:
-                return 20
             if 19.8 <= height <= 20.4:
-                return 90
+                return 8
             return 60
 
         engine, _, _, _, _ = load_module(steps, brightness_fn=brightness)
@@ -182,6 +197,46 @@ class IntelligenceTests(unittest.TestCase):
             transition_reporter=lambda *details: transitions.append(details)))
         self.assertEqual(transitions[0][1], "secours ultrasons : validation optique absente")
         self.assertLess(transitions[0][2], 0)
+
+    def test_single_white_reading_does_not_confirm_a_marker(self):
+        engine, _, _, _, _ = load_module(
+            [23, 22, 21, 20, 19, 19, 18, 17] + list(range(16, 0, -1)))
+        signals = iter([60] * 5 + [8] + [60] * 20)
+        engine._read_brightness = lambda: next(signals)
+        transitions = []
+        self.assertTrue(engine.run_intelligence(
+            transition_reporter=lambda *details: transitions.append(details)))
+        self.assertEqual(transitions[0][1], "secours ultrasons : validation optique absente")
+
+    def test_incoherent_jump_does_not_reuse_white_at_next_marker(self):
+        engine, log, _, _, _ = load_module(
+            [23, 22, 21, 20, 19, 19, 19] + [10] * 30,
+            brightness_fn=lambda height: 8 if height <= 19 else 60)
+        transitions = []
+        self.assertFalse(engine.run_intelligence(
+            transition_reporter=lambda *details: transitions.append(details)))
+        self.assertEqual([event[:2] for event in transitions], [(1, "ultrasons et luminosite")])
+        self.assertIn(("error_leds", None), log)
+
+    def test_persistent_white_signal_requires_a_stable_dark_return(self):
+        steps = [round(60 - i * 0.1, 1) for i in range(580)]
+        for dark_return, expected in ((None, False), ((17, 18), True), ((17, 17), False)):
+            with self.subTest(dark_return=dark_return):
+                def brightness(height):
+                    if dark_return and dark_return[0] <= height <= dark_return[1]:
+                        return 25
+                    return 8 if height <= 20 else 60
+
+                engine, _, _, _, _ = load_module(steps, brightness_fn=brightness)
+                transitions = []
+                self.assertTrue(engine.run_intelligence(
+                    transition_reporter=lambda *details: transitions.append(details)))
+                self.assertEqual([event[1] for event in transitions], [
+                    "ultrasons et luminosite",
+                    ("ultrasons et luminosite" if expected
+                     else "secours ultrasons : validation optique absente"),
+                    "secours ultrasons : validation optique absente",
+                ])
 
     def test_dual_validation_rejects_non_overlapping_threshold_and_window(self):
         with self.assertRaisesRegex(ValueError, "SECURITY_LEEWAY"):
@@ -205,6 +260,7 @@ class IntelligenceTests(unittest.TestCase):
             ({"STOP_PROPAGATION_HEIGHT": "cinq"}, "STOP_PROPAGATION_HEIGHT = 'cinq'"),
             ({"BRIGHTNESS_DETECTION_WINDOW": 3}, "END_PROPAGATION_HEIGHT (10) - STOP_PROPAGATION_HEIGHT (5)"),
             ({"MAX_MEDIAN_JUMP_CM": 1}, "MAX_MEDIAN_JUMP_CM = 1"),
+            ({"BRIGHTNESS_WHITE_MAX_PERCENT": 96}, "BRIGHTNESS_WHITE_MAX_PERCENT = 96"),
         ):
             with self.subTest(overrides=overrides), self.assertRaises(ValueError) as error:
                 load_module([60], overrides=overrides)

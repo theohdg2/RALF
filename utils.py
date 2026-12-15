@@ -73,7 +73,7 @@ def get_height() -> int | None:
 
 
 def get_brightness() -> float:
-    return brightness_sensor.get_value() / 65535 * 100
+    return brightness_sensor.get_value() * 100 / 65535
 
 
 def read_sensor_snapshot():

@@ -9,14 +9,14 @@ R.A.L.F. descend le long d’un câble incliné. Trois repères matérialisent l
 
 | Étape | Repère | Trappe | Commande moteur |
 |---|---|---|---|
-| Approche et calibration | Avant le 1er repère | Fermée | `MOTOR_POWER_BEFORE_RELEASE` |
+| Approche | Avant le 1er repère | Fermée | `MOTOR_POWER_BEFORE_RELEASE` |
 | Début du largage | 1er repère | Ouverture | `MOTOR_POWER_DURING_RELEASE` |
 | Fin du largage | 2e repère | Fermeture | `MOTOR_POWER_AFTER_RELEASE` |
 | Fin du parcours | 3e repère | Fermée | Arrêt à 0 % |
 
 Au deuxième repère, le robot ferme la trappe et poursuit sa descente jusqu’au troisième repère ou à la hauteur d’arrêt programmée.
 
-Chaque repère exige la confirmation optique **noir puis blanc** et le seuil ultrasonique au même tour. Sous la fenêtre optique, le seuil ultrasonique peut déclencher le secours.
+Dans la fenêtre de chaque repère, le robot exige la confirmation de la **bande blanche** et le seuil ultrasonique au même tour. Le noir n’est plus nécessaire à la confirmation. Après une validation optique, le signal doit remonter de cinq points au-dessus du seuil du blanc pour réarmer cette détection. Sous la fenêtre optique, le seuil ultrasonique peut déclencher le secours.
 
 ### Départ
 
@@ -63,27 +63,27 @@ Les valeurs autorisées sont **strictement supérieures à 0 et inférieures ou 
 
 Les hauteurs saisies sont celles du câble au-dessus du sol. Le capteur est placé `SENSOR_BELOW_CABLE_CM` plus bas (16 cm dans la configuration livrée). Le Pico ajoute ce décalage à chaque lecture valide avant le filtrage, au repos comme en mission. Par exemple, une lecture de 164 cm devient une hauteur de câble de 180 cm. La console utilise cette référence. Le décalage se règle dans `settings.toml`.
 
+Le signal LDR affiché au repos et en mission vaut `get_value() × 100 / 65535`. Le noir donne une valeur haute et le blanc ou l’acier une valeur basse.
+
 | Réglage | Valeur livrée | Rôle |
 |---|---:|---|
-| `START_PROPAGATION_HEIGHT` | 80 cm | Premier scotch, ouverture |
-| `END_PROPAGATION_HEIGHT` | 50 cm | Deuxième scotch, fermeture |
-| `STOP_PROPAGATION_HEIGHT` | 30 cm | Troisième repère et hauteur d'arrêt |
+| `START_PROPAGATION_HEIGHT` | 185 cm | Premier scotch, ouverture |
+| `END_PROPAGATION_HEIGHT` | 165 cm | Deuxième scotch, fermeture |
+| `STOP_PROPAGATION_HEIGHT` | 145 cm | Troisième repère et hauteur d'arrêt |
 | `SECURITY_LEEWAY` | 1 cm | Secours ultrasonique sous les deux premiers repères |
-| `BRIGHTNESS_DROP_DETECTION` | 30 % | Baisse lumineuse requise aux deux premiers repères |
+| `BRIGHTNESS_WHITE_MAX_PERCENT` | 15 % | Valeur maximale du signal pour retenir le blanc, réglable de 0 à 95 % |
 | `DISTANCE_SAMPLES` | 3 | Médiane ultrasonique, taille imposée par l'algorithme |
 | `MAX_INVALID_READINGS` | 8 | Nombre de rejets successifs avant arrêt |
 | `MAX_HEIGHT_CHANGE_CM_PER_READING` | 10 cm | Seuil initial de cohérence |
 | `MAX_MEDIAN_JUMP_CM` | 20 cm | Plafond absolu des sauts de médiane |
-| `BRIGHTNESS_SAMPLES` | 20 | Historique de calibration optique |
-| `MIN_BRIGHTNESS_SAMPLES` | 5 | Minimum pour figer la référence |
-| `BRIGHTNESS_CONFIRM_SAMPLES` | 2 | Lectures consécutives pour confirmer un contraste |
+| `BRIGHTNESS_CONFIRM_SAMPLES` | 2 | Lectures consécutives pour confirmer le blanc et pour réarmer |
 | `BRIGHTNESS_DETECTION_WINDOW` | 1 cm | Demi-largeur optique des deux premiers repères |
 | `STOP_BRIGHTNESS_DETECTION_WINDOW` | 2 cm | Demi-largeur optique du dernier repère |
 | `TRAPDOOR_OPEN_ANGLE` | 135° | Angle d'ouverture de la trappe |
 | `SENSOR_READ_INTERVAL_S` | 0,005 s | Pause demandée. Plafond théorique de 200 lectures/s avant le temps de lecture et de traitement |
 | `MAX_RUN_TIME_S` | 300 s | Limite temporelle globale de mission |
 
-**Ordre obligatoire :** `0 < STOP_PROPAGATION_HEIGHT < END_PROPAGATION_HEIGHT < START_PROPAGATION_HEIGHT <= 320`. Les trois zones de détection lumineuse ne doivent pas se chevaucher. Les hauteurs livrées sont provisoires. Si les clés sont absentes, `settings.py` utilise 20, 10 et 5 cm, ainsi qu’une limite de 120 s.
+L’ordre obligatoire est `0 < STOP_PROPAGATION_HEIGHT < END_PROPAGATION_HEIGHT < START_PROPAGATION_HEIGHT <= 320`. Les trois zones de détection lumineuse ne doivent pas se chevaucher. Si les clés sont absentes, `settings.py` utilise les mêmes hauteurs par défaut et une durée maximale de 120 s.
 
 `settings.py` lit les valeurs de `settings.toml` avec `supervisor.get_setting()`. La logique de validation est dans `Intelligence._configuration_error()`.
 
@@ -103,7 +103,7 @@ Sous Windows, si `python` ne fonctionne pas :
 py -m unittest discover -s tests -v
 ```
 
-Les 28 tests couvrent notamment la séquence optique, les arrêts de sécurité et la calibration du servo.
+Les 33 tests couvrent notamment la détection optique, les arrêts de sécurité et la calibration du servo.
 
 ## Sécurité et limites
 

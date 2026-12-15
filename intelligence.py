@@ -1,4 +1,4 @@
-"""Séquence de descente à trois repères, chacun noir puis blanc."""
+"""Séquence de descente à trois repères, détectés par leur bande blanche."""
 
 import time
 
@@ -35,15 +35,12 @@ class Intelligence:
         self.motor_power_during_release = settings.MOTOR_POWER_DURING_RELEASE
         self.motor_power_after_release = settings.MOTOR_POWER_AFTER_RELEASE
 
-        self.brightness_drop_detection = settings.BRIGHTNESS_DROP_DETECTION
-        self.brightness_rise_detection = getattr(settings, "BRIGHTNESS_RISE_DETECTION", 20)
+        self.brightness_white_max_percent = settings.BRIGHTNESS_WHITE_MAX_PERCENT
         self.max_invalid_readings = settings.MAX_INVALID_READINGS
         self.distance_samples = settings.DISTANCE_SAMPLES
         self.max_height_change_cm_per_reading = settings.MAX_HEIGHT_CHANGE_CM_PER_READING
         self.max_median_jump_cm = settings.MAX_MEDIAN_JUMP_CM
-        self.brightness_samples = settings.BRIGHTNESS_SAMPLES
         self.brightness_confirm_samples = settings.BRIGHTNESS_CONFIRM_SAMPLES
-        self.min_brightness_samples = settings.MIN_BRIGHTNESS_SAMPLES
         self.brightness_detection_window = settings.BRIGHTNESS_DETECTION_WINDOW
         self.stop_brightness_detection_window = getattr(
             settings, "STOP_BRIGHTNESS_DETECTION_WINDOW", self.brightness_detection_window)
@@ -89,8 +86,7 @@ class Intelligence:
             ("SECURITY_LEEWAY", 0, 10, False),
             ("BRIGHTNESS_DETECTION_WINDOW", 0, 10, False),
             ("STOP_BRIGHTNESS_DETECTION_WINDOW", 0, 10, False),
-            ("BRIGHTNESS_RISE_DETECTION", 0, 100, False),
-            ("BRIGHTNESS_DROP_DETECTION", 0, 100, False),
+            ("BRIGHTNESS_WHITE_MAX_PERCENT", 0, 95, True),
             ("MAX_HEIGHT_CHANGE_CM_PER_READING", 0, 320, False),
             ("TRAPDOOR_OPEN_ANGLE", 90, 180, True),
             ("SENSOR_READ_INTERVAL_S", 0, 1, False),
@@ -122,11 +118,10 @@ class Intelligence:
                             upper, upper_value, lower, lower_value,
                             self.brightness_detection_window, lower_window_key, lower_window)
 
-        for key, minimum in (("MAX_INVALID_READINGS", 1), ("BRIGHTNESS_SAMPLES", 2),
-                             ("MIN_BRIGHTNESS_SAMPLES", 1), ("BRIGHTNESS_CONFIRM_SAMPLES", 1)):
+        for key in ("MAX_INVALID_READINGS", "BRIGHTNESS_CONFIRM_SAMPLES"):
             value = getattr(self, key.lower())
-            if type(value) is not int or value < minimum:
-                return "{} = {!r}, entier >= {} attendu".format(key, value, minimum)
+            if type(value) is not int or value < 1:
+                return "{} = {!r}, entier >= 1 attendu".format(key, value)
 
         if self.distance_samples != 3:
             return "DISTANCE_SAMPLES = {!r}, 3 attendu pour la mediane".format(self.distance_samples)
@@ -135,9 +130,6 @@ class Intelligence:
             return ("MAX_MEDIAN_JUMP_CM = {!r}, nombre attendu entre "
                     "MAX_HEIGHT_CHANGE_CM_PER_READING ({}) et 320 cm").format(
                         self.max_median_jump_cm, self.max_height_change_cm_per_reading)
-        if self.min_brightness_samples > self.brightness_samples:
-            return ("MIN_BRIGHTNESS_SAMPLES ({}) doit etre <= BRIGHTNESS_SAMPLES ({})").format(
-                self.min_brightness_samples, self.brightness_samples)
         return None
 
     @staticmethod
@@ -198,30 +190,18 @@ class Intelligence:
             time.sleep(0.5)
 
     def _marker_geometry(self, phase):
-        """Cible, demi-fenêtre, seuil ultrasonique et début de calibration."""
+        """Cible, demi-fenêtre et seuil ultrasonique du repère."""
         window = self.brightness_detection_window
         if phase == self.BEFORE_RELEASE:
             target = self.start_propagation_height
-            calibration_ceiling = float("inf")
         elif phase == self.DURING_RELEASE:
             target = self.end_propagation_height
-            calibration_ceiling = self.start_propagation_height - self.security_leeway
         else:
             target = self.stop_propagation_height
             window = self.stop_brightness_detection_window
-            calibration_ceiling = self.end_propagation_height - self.security_leeway
 
         distance_threshold = target if phase == self.AFTER_RELEASE else target - self.security_leeway
-        return target, window, distance_threshold, calibration_ceiling
-
-    def _optical_threshold_and_margin(self, brightness, reference, black_confirmed):
-        if reference is None or reference <= 0 or not self._valid_brightness(brightness):
-            return None, None
-        if black_confirmed:
-            threshold = reference * (1 + self.brightness_rise_detection / 100)
-            return threshold, brightness - threshold
-        threshold = reference * (1 - self.brightness_drop_detection / 100)
-        return threshold, threshold - brightness
+        return target, window, distance_threshold
 
     def run_intelligence(self, sample_reporter=None, transition_reporter=None):
         """Retourne True en fin de mission, False en urgence.
@@ -232,14 +212,15 @@ class Intelligence:
         phase = self.BEFORE_RELEASE
         distance_history = []
         recent_samples = []
-        brightness_history = []
-        brightness_reference = None
         last_median_height = None
         consecutive_invalid = 0
         brightness_confirmations = 0
-        black_confirmed = False
+        white_armed = True
+        white_rearm_count = 0
+        optical_threshold = self.brightness_white_max_percent
+        white_rearm_threshold = optical_threshold + 5
         try:
-            target, window, distance_threshold, calibration_ceiling = self._marker_geometry(phase)
+            target, window, distance_threshold = self._marker_geometry(phase)
             start_time = time.monotonic()
             next_report_at = start_time
             set_mission_leds(255, 255, 0)  # Jaune
@@ -282,7 +263,7 @@ class Intelligence:
                     consecutive_invalid += 1
                     distance_history.clear()
                     brightness_confirmations = 0
-                    black_confirmed = False
+                    white_rearm_count = 0
                     if consecutive_invalid >= self.max_invalid_readings:
                         self._run_emergency_actions(rejection, recent_samples, jump)
                         return False
@@ -291,37 +272,26 @@ class Intelligence:
                 last_median_height = median_height
                 consecutive_invalid = 0
 
-                calibration_floor = target + max(self.security_leeway, window)
-                can_calibrate = calibration_floor < median_height < calibration_ceiling
-                if brightness_reference is None and self._valid_brightness(current_brightness):
-                    if can_calibrate:
-                        brightness_history.append(current_brightness)
-                        if len(brightness_history) > self.brightness_samples:
-                            brightness_history.pop(0)
-                    elif len(brightness_history) >= self.min_brightness_samples:
-                        brightness_reference = sum(brightness_history) / len(brightness_history)
-
                 window_low = target - window
                 window_high = target + window
                 in_zone = window_low <= median_height <= window_high
                 distance_triggered = median_height <= distance_threshold
 
-                expected_band = "white" if black_confirmed else "black"
-                optical_threshold, optical_margin = self._optical_threshold_and_margin(
-                    current_brightness, brightness_reference, black_confirmed)
+                optical_margin = (optical_threshold - current_brightness
+                                  if self._valid_brightness(current_brightness) else None)
+                # Une bande déjà validée doit disparaître avant une nouvelle confirmation.
+                if not white_armed:
+                    if optical_margin is not None and current_brightness >= white_rearm_threshold:
+                        white_rearm_count += 1
+                        white_armed = white_rearm_count >= self.brightness_confirm_samples
+                    else:
+                        white_rearm_count = 0
 
-                if not in_zone or optical_margin is None:
-                    black_confirmed = False
-                    brightness_confirmations = 0
-                elif optical_margin >= 0:
+                if white_armed and in_zone and optical_margin is not None and optical_margin >= 0:
                     brightness_confirmations += 1
                 else:
                     brightness_confirmations = 0
                 brightness_triggered = brightness_confirmations >= self.brightness_confirm_samples
-                if brightness_triggered and not black_confirmed:
-                    black_confirmed = True
-                    brightness_confirmations = 0
-                    brightness_triggered = False
 
                 if sample_reporter is not None:
                     now = time.monotonic()
@@ -329,9 +299,9 @@ class Intelligence:
                         sample_reporter(
                             phase + 1, current_height, median_height, distance_threshold,
                             window_low, window_high, in_zone, current_brightness,
-                            brightness_reference, True, current_brightness, optical_threshold,
+                            None, True, current_brightness, optical_threshold,
                             optical_margin, brightness_confirmations, self.brightness_confirm_samples,
-                            expected_band,
+                            "white",
                         )
                         next_report_at = now + 0.125
 
@@ -355,11 +325,11 @@ class Intelligence:
                     self._run_stop_actions()
                     return True
 
-                # La médiane garde son historique. La calibration optique est propre à chaque repère.
-                target, window, distance_threshold, calibration_ceiling = self._marker_geometry(phase)
-                brightness_history.clear()
-                brightness_reference = None
-                black_confirmed = False
+                # La médiane garde son historique, les confirmations repartent de zéro.
+                target, window, distance_threshold = self._marker_geometry(phase)
+                if not dual_fallback:
+                    white_armed = False
+                white_rearm_count = 0
                 brightness_confirmations = 0
         except Exception as exc:
             self._run_emergency_actions(str(exc), recent_samples)

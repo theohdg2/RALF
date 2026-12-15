@@ -1,8 +1,8 @@
 # Paramètres de mission (hauteur et angle d'ouverture)
 # Hauteurs en cm au-dessus du sol. Angle d’ouverture en degrés.
-START_PROPAGATION_HEIGHT = 80  # Premier scotch noir : ouverture de la trappe
-END_PROPAGATION_HEIGHT = 50    # Deuxieme scotch noir : fermeture de la trappe
-STOP_PROPAGATION_HEIGHT = 30   # EXEMPLE PROVISOIRE : troisieme repere / arret
+START_PROPAGATION_HEIGHT = 185  # Premier repère : ouverture de la trappe
+END_PROPAGATION_HEIGHT = 165    # Deuxième repère : fermeture de la trappe
+STOP_PROPAGATION_HEIGHT = 145   # Troisième repère : arrêt
 TRAPDOOR_OPEN_ANGLE = 135
 
 # Puissances des moteurs
@@ -29,10 +29,7 @@ MAX_RUN_TIME_S = 300
 ERROR_RESET_HOLD_S = 2
 
 # Validation optique des repères.
-BRIGHTNESS_RISE_DETECTION = 20
-BRIGHTNESS_DROP_DETECTION = 30
-BRIGHTNESS_SAMPLES = 20
+BRIGHTNESS_WHITE_MAX_PERCENT = 15
 BRIGHTNESS_CONFIRM_SAMPLES = 2
-MIN_BRIGHTNESS_SAMPLES = 5
 BRIGHTNESS_DETECTION_WINDOW = 1
 STOP_BRIGHTNESS_DETECTION_WINDOW = 2

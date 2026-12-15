@@ -32,7 +32,7 @@ flowchart TD
     F -. Incident / dépassement de durée .-> S
 ```
 
-La validation des trois repères combine la séquence optique noir puis blanc et le seuil ultrasonique au même tour. Sous la fenêtre optique, le seuil ultrasonique peut déclencher le secours.
+La validation des trois repères combine la confirmation optique de la bande blanche et le seuil ultrasonique au même tour. Sous la fenêtre optique, le seuil ultrasonique peut déclencher le secours.
 
 ## 2. Détection des repères
 
@@ -51,9 +51,13 @@ allowed_change = min(
 
 Le plafond évite une tolérance illimitée après plusieurs erreurs, sans garantir à lui seul une précision absolue. `MAX_MEDIAN_JUMP_CM` devra être confronté au déplacement réel entre lectures.
 
-Pour chaque phase, le robot collecte des lectures lumineuses en amont et fige leur moyenne lorsque la zone de calibration se termine, si `MIN_BRIGHTNESS_SAMPLES` est atteint. La détection optique s’effectue dans la fenêtre `±BRIGHTNESS_DETECTION_WINDOW` autour des deux premières cibles et `±STOP_BRIGHTNESS_DETECTION_WINDOW` autour de la dernière. La calibration du dernier repère cesse au plus tard à l’entrée dans sa fenêtre, à 32 cm avec les réglages actuels. Le secours ultrasonique reste à 30 cm. Le Pico confirme le noir puis le blanc. Les seuils de hausse du blanc et de baisse du noir sont relatifs à la référence du câble. Il faut `BRIGHTNESS_CONFIRM_SAMPLES` lectures consécutives par bande. Une lecture qui ne remplit pas le seuil remet son compteur à zéro. Un rejet ultrasonique ou une sortie de fenêtre efface la séquence. Le filtre de distance conserve sa continuité entre les phases.
+La détection optique s’effectue dans la fenêtre `±BRIGHTNESS_DETECTION_WINDOW` autour des deux premières cibles et `±STOP_BRIGHTNESS_DETECTION_WINDOW` autour de la dernière. Avec les réglages actuels, la fenêtre du dernier repère s’étend de 143 à 147 cm. Le signal est bas sur le blanc et haut sur le noir. Les mesures communiquées sur l’ADC 12 bits de l’ESP correspondent à environ 2,4–9,8 % pour le PLA blanc et 57,4–64,7 % pour le noir. Le seuil fixe de départ `BRIGHTNESS_WHITE_MAX_PERCENT = 15` sépare ces plages. Vérifie la séparation sur le montage Pico et selon l’éclairage. Le détecteur exige `BRIGHTNESS_CONFIRM_SAMPLES` lectures consécutives au seuil ou en dessous dans la fenêtre. Une lecture hors seuil, un rejet ultrasonique ou une sortie de fenêtre remet le compteur à zéro.
 
-Les secours pour l’ouverture et la fermeture se déclenchent à la hauteur cible moins `SECURITY_LEEWAY`. Pour l’arrêt, le secours se déclenche dès que la médiane atteint `STOP_PROPAGATION_HEIGHT`.
+Après une validation optique, le Pico exige le même nombre de lectures consécutives au seuil du blanc augmenté de cinq points ou au-dessus. Ces lectures réarment la détection du repère suivant. Ce réarmement empêche un signal blanc continu de confirmer plusieurs repères. Le filtre de distance conserve sa continuité entre les phases.
+
+Le seuil ultrasonique de l’ouverture et de la fermeture vaut la hauteur cible moins `SECURITY_LEEWAY`. Pour l’arrêt, il vaut `STOP_PROPAGATION_HEIGHT`. Si la confirmation optique manque, l’action de secours exige aussi une médiane sous la borne basse de la fenêtre optique.
+
+CircuitPython fournit une lecture de 0 à 65 535. Au repos et en mission, le signal affiché vaut `get_value() × 100 / 65535`.
 
 La largeur des rubans se mesure le long du câble. La fenêtre optique s’exprime en hauteur ultrasonique. Le nombre de lectures disponibles sur un repère dépend de sa largeur, de la pente, de la vitesse et de la cadence des capteurs.
 
@@ -63,7 +67,7 @@ Lors de chaque transition de mission, le port série indique si le seuil ultraso
 
 | Réglage dans `settings.toml` | Phase | Défaut |
 |---|---|---:|
-| `MOTOR_POWER_BEFORE_RELEASE` | Approche et calibration | 100 % |
+| `MOTOR_POWER_BEFORE_RELEASE` | Approche | 100 % |
 | `MOTOR_POWER_DURING_RELEASE` | Trappe ouverte | 100 % |
 | `MOTOR_POWER_AFTER_RELEASE` | Trappe refermée, encore en mouvement | 100 % |
 
@@ -86,7 +90,7 @@ La trappe se ferme à 90° et s’ouvre à 135° par défaut. Le pilote de la tr
 - Un `finally` arrête le moteur et tente de fermer la trappe, y compris sur exception.
 - Après un arrêt d’urgence, la réinitialisation commence dès qu’un nouvel appui continu atteint le seuil de 2 s. Une pression distincte démarre la mission. Le port série affiche jusqu’à trois couples hauteur brute et luminosité. Pour un saut incohérent, il affiche aussi `100 × (médiane rejetée − dernière médiane valide) / dernière médiane valide`, lorsque la référence est non nulle.
 
-Le TOML livré fixe les cibles provisoires à 80, 50 et 30 cm. En l’absence des clés correspondantes, `settings.py` utilise 20, 10 et 5 cm.
+Le TOML livré fixe les cibles à 185, 165 et 145 cm. En l’absence des clés correspondantes, `settings.py` utilise les mêmes hauteurs.
 
 ### Premier essai sur le robot
 
@@ -100,6 +104,6 @@ Depuis la racine du dépôt, avec **Python 3.11 ou supérieur** :
 python -m unittest discover -s tests -v
 ```
 
-Les 28 tests couvrent notamment la séquence optique, les arrêts de sécurité et la calibration du servo.
+Les 33 tests couvrent notamment la détection optique, les arrêts de sécurité et la calibration du servo.
 
 Pour l’installation et l’ensemble des paramètres, voir le [README](../README.md).

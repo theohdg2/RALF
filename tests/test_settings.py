@@ -72,6 +72,16 @@ class SettingsTests(unittest.TestCase):
             self.assertNotIn(key, values)
             self.assertNotIn(key, settings)
 
+    def test_default_marker_heights_match_in_toml_and_python(self):
+        with (ROOT / "settings.toml").open("rb") as config:
+            values = tomllib.load(config)
+        _, defaults = self.initialize_peripherals({})
+        for key, height in (("START_PROPAGATION_HEIGHT", 185),
+                            ("END_PROPAGATION_HEIGHT", 165),
+                            ("STOP_PROPAGATION_HEIGHT", 145)):
+            self.assertEqual(values[key], height)
+            self.assertEqual(defaults[key], height)
+
     def test_custom_pins_reach_peripheral_constructors(self):
         board, settings = self.initialize_peripherals({
             "TRAPDOOR_GP": 6, "START_BUTTON_GP": 27, "BRIGHTNESS_SENSOR_GP": 28,
