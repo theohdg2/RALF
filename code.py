@@ -85,6 +85,8 @@ def loop():
             continue
 
         try:
+            play_music(AvailableMusics.MISSION_START_BEEP)
+            time.sleep(3)
             success = engine.run_intelligence()
         except Exception as exc:
             print("Erreur d'execution :", exc)

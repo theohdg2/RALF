@@ -62,7 +62,9 @@ class ErrorResetTests(unittest.TestCase):
         loop.__globals__["time"] = clock
         loop()
 
-        self.assertEqual(starts, [0.0, 0.1])
+        self.assertEqual(len(starts), 2)
+        self.assertAlmostEqual(starts[0], 3)
+        self.assertAlmostEqual(starts[1], 6.1)
 
     def test_physical_press_starts_real_optical_controller_without_ultrasound(self):
         class EndOfTest(Exception):
@@ -77,7 +79,7 @@ class ErrorResetTests(unittest.TestCase):
             button = object()
 
             def pressed(_):
-                if clock.t > 2.4:
+                if clock.t > 5.7:
                     raise EndOfTest
                 return 0.02 <= clock.t < 0.08
 
@@ -88,9 +90,26 @@ class ErrorResetTests(unittest.TestCase):
             sys.modules["intelligence"] = engine_module
             loop = runpy.run_path(str(BASE / "code.py"))["loop"]
 
+        beep_finished_at = []
+        motor_started_at = []
+        forward = engine_module.forward
+
+        def play_beep(tune):
+            self.assertEqual(tune, ["beep"])
+            clock.sleep(0.125)
+            beep_finished_at.append(clock.t)
+
+        def record_forward(power):
+            motor_started_at.append(clock.t)
+            forward(power)
+
+        engine_module.forward = record_forward
+        loop.__globals__["play_music"] = play_beep
         loop.__globals__["Intelligence"] = lambda *_: engine
         loop.__globals__["time"] = clock
         with self.assertRaises(EndOfTest):
             loop()
         self.assertEqual([value for kind, value in log if kind == "motor"], [70, 70, 70])
         self.assertIn(("trap", 127.5), log)
+        self.assertEqual(len(beep_finished_at), 1)
+        self.assertAlmostEqual(motor_started_at[0] - beep_finished_at[0], 3)

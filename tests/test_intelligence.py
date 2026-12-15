@@ -28,8 +28,8 @@ def load_module(readings, *, overrides=None):
     readings = iter(readings)
     sensor = types.SimpleNamespace(get_value=lambda: next(readings, 8) * 65535 / 100)
     utils = types.ModuleType("utils")
-    utils.settings = types.SimpleNamespace(**config, brightness_sensor=sensor)
-    utils.AvailableMusics = types.SimpleNamespace(BIRTHDAY=["birthday"])
+    sys.modules["settings"] = types.SimpleNamespace(**config, brightness_sensor=sensor)
+    utils.AvailableMusics = types.SimpleNamespace(BIRTHDAY=["birthday"], MISSION_START_BEEP=["beep"])
     utils.brightness_percent = lambda value: value * 100 / 65535
     utils.forward = lambda pwm: log.append(("motor", pwm))
     utils.stop = lambda: log.append(("stop", 0))

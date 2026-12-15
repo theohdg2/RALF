@@ -1,8 +1,9 @@
 """Commande de mission par trois repères sombres successifs."""
 import time
 
+import settings
 from utils import (AvailableMusics, brightness_percent, error_leds_state, forward,
-                   play_music, set_mission_leds, set_trapdoor_position, settings, stop)
+                   play_music, set_mission_leds, set_trapdoor_position, stop)
 
 
 class Intelligence:

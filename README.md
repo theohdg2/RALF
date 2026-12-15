@@ -10,7 +10,7 @@ Le premier repère sombre ouvre la trappe, le deuxième la referme et le troisi�
 
 Le délai commence après le mouvement de la trappe et l’application de la puissance suivante. Pendant le délai, les capteurs continuent à être lus et les arrêts de sécurité gardent la priorité.
 
-Appuyer sur le bouton pour lancer la mission. Relâcher le bouton avant un nouvel appui.
+Appuyer sur le bouton pour entendre le bip de départ. Le moteur démarre trois secondes après le bip. Relâcher le bouton avant un nouvel appui.
 
 ## Installation
 
@@ -19,7 +19,9 @@ Appuyer sur le bouton pour lancer la mission. Relâcher le bouton avant un nouve
 3. Copier les bibliothèques de `lib/`, notamment `wumons`, `adafruit_motor`, ainsi que les dépendances Adafruit nécessaires (`adafruit_bus_device`, `adafruit_pixelbuf`, etc.).
 4. Modifier les puissances moteur et les paramètres optiques dans `settings.toml`, puis démarrer avec le bouton connecté sur GP28.
 
-Sous Windows, `migration.bat` copie les fichiers vers `D:\`. Le script vérifie que le lecteur est accessible et que les fichiers sources sont disponibles. Les bibliothèques de `lib/` sont à copier lors de l’installation initiale.
+Sous Windows, pour mettre à jour un Pico déjà équipé des bibliothèques, brancher le Pico au repos et exécuter `.\migration.bat` depuis le dossier Classic. Garder `migration.ps1` à côté du fichier batch. Le script recherche un unique volume `CIRCUITPY` identifié comme Raspberry Pi Pico dans `boot_out.txt`. Il remplace les sept fichiers de la racine, y compris `settings.toml`, et `lib/wumons/__init__.py`. Il copie `code.py` en dernier et vérifie chaque copie par SHA-256. Les autres fichiers restent en place.
+
+Pour tester la copie dans un dossier temporaire sans toucher au Pico, exécuter `.\migration.bat -Simulation`.
 
 ### Brochage
 

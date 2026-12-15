@@ -23,7 +23,7 @@ def colour_from_rgb(r, g, b):
 
 def forward(speed: int = 100):
     speed = round(min(100, max(0, speed)))
-    motor.set_speed(speed)
+    motor.set_speed(-speed)
 
 
 def stop():
