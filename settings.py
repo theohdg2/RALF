@@ -4,33 +4,15 @@ import supervisor
 import wumons
 from available_musics import AvailableMusics
 from servo import Servo
-from wumons_i2c.dfr_urm09 import DFRobot_URM09
 
-# Hauteurs en cm : premier scotch noir, second scotch noir, repère final.
-START_PROPAGATION_HEIGHT = supervisor.get_setting("START_PROPAGATION_HEIGHT", 185)
-END_PROPAGATION_HEIGHT = supervisor.get_setting("END_PROPAGATION_HEIGHT", 165)
-STOP_PROPAGATION_HEIGHT = supervisor.get_setting("STOP_PROPAGATION_HEIGHT", 145)
-SENSOR_BELOW_CABLE_CM = supervisor.get_setting("SENSOR_BELOW_CABLE_CM", 0)
-SECURITY_LEEWAY = supervisor.get_setting("SECURITY_LEEWAY", 1)
-
-# Puissances PWM (%) ; ne représentent pas des vitesses mesurées.
-MOTOR_POWER_BEFORE_RELEASE = supervisor.get_setting("MOTOR_POWER_BEFORE_RELEASE", 100)
-MOTOR_POWER_DURING_RELEASE = supervisor.get_setting("MOTOR_POWER_DURING_RELEASE", 100)
-MOTOR_POWER_AFTER_RELEASE = supervisor.get_setting("MOTOR_POWER_AFTER_RELEASE", 100)
-
-BRIGHTNESS_WHITE_MAX_PERCENT = supervisor.get_setting("BRIGHTNESS_WHITE_MAX_PERCENT", 15)
-
-
-MAX_INVALID_READINGS = supervisor.get_setting("MAX_INVALID_READINGS", 8)
-DISTANCE_SAMPLES = supervisor.get_setting("DISTANCE_SAMPLES", 3)
-MAX_HEIGHT_CHANGE_CM_PER_READING = supervisor.get_setting("MAX_HEIGHT_CHANGE_CM_PER_READING", 2)
-MAX_MEDIAN_JUMP_CM = supervisor.get_setting("MAX_MEDIAN_JUMP_CM", 4)
-BRIGHTNESS_CONFIRM_SAMPLES = supervisor.get_setting("BRIGHTNESS_CONFIRM_SAMPLES", 2)
-BRIGHTNESS_DETECTION_WINDOW = supervisor.get_setting("BRIGHTNESS_DETECTION_WINDOW", 1)
-STOP_BRIGHTNESS_DETECTION_WINDOW = supervisor.get_setting("STOP_BRIGHTNESS_DETECTION_WINDOW", 2)
-TRAPDOOR_OPEN_ANGLE = supervisor.get_setting("TRAPDOOR_OPEN_ANGLE", 135)
+TRAPDOOR_OPEN_ANGLE = supervisor.get_setting("TRAPDOOR_OPEN_ANGLE", 127.5)
+MOTOR_POWER_BEFORE_RELEASE = supervisor.get_setting("MOTOR_POWER_BEFORE_RELEASE", 70)
+MOTOR_POWER_DURING_RELEASE = supervisor.get_setting("MOTOR_POWER_DURING_RELEASE", 70)
+MOTOR_POWER_AFTER_RELEASE = supervisor.get_setting("MOTOR_POWER_AFTER_RELEASE", 70)
+BRIGHTNESS_BLACK_MIN_PERCENT = supervisor.get_setting("BRIGHTNESS_BLACK_MIN_PERCENT", 28)
+BRIGHTNESS_CONFIRM_SAMPLES = supervisor.get_setting("BRIGHTNESS_CONFIRM_SAMPLES", 5)
+MIN_PHASE_INTERVAL_S = supervisor.get_setting("MIN_PHASE_INTERVAL_S", 1)
 SENSOR_READ_INTERVAL_S = supervisor.get_setting("SENSOR_READ_INTERVAL_S", 0.005)
-MAX_RUN_TIME_S = supervisor.get_setting("MAX_RUN_TIME_S", 120)
 ERROR_RESET_HOLD_S = supervisor.get_setting("ERROR_RESET_HOLD_S", 2)
 
 NEOPIXEL_BRIGHTNESS = 0.2
@@ -68,4 +50,3 @@ motor = wumons.DCMotor(*_MOTOR_PINS[MOTOR_PORT])
 trapdoor = Servo(TRAPDOOR_GP, TRAPDOOR_PULSE_RANGE)
 brightness_sensor = wumons.Sensor(BRIGHTNESS_SENSOR)
 start_button = wumons.Sensor(START_BUTTON_GP)
-distance_sensor = None  # Initialisation I2C dans code.example.py via utils.initialize_ultrasonic_sensor

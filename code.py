@@ -8,8 +8,6 @@ from utils import (
     AvailableMusics,
     error_leds_state,
     get_brightness,
-    get_height,
-    initialize_ultrasonic_sensor,
     initialized_leds_state,
     is_button_pressed,
     play_music,
@@ -24,8 +22,6 @@ def initialize_robot() -> bool:
         stop()
         if not set_trapdoor_position(90):
             raise RuntimeError("Initialisation de la trappe impossible")
-        if not initialize_ultrasonic_sensor():
-            raise RuntimeError("Initialisation du capteur URM09 impossible")
         play_music(AvailableMusics.SUCCESS_START)
         return True
     except Exception as exc:
@@ -34,13 +30,8 @@ def initialize_robot() -> bool:
         return False
 
 
-def print_sensor_readings(height, brightness):
-    print("Luminosite :", brightness, "% | Hauteur du cable :", height, "cm")
-
-
-def monitor_idle_state(engine):
-    print_sensor_readings(engine.height_on_cable(get_height()), get_brightness())
-    time.sleep(0.125)
+def monitor_idle_state():
+    print("Luminosite :", get_brightness(), "%")
 
 
 def is_long_start_press(hold_seconds):
@@ -80,12 +71,17 @@ def wait_for_error_reset():
 
 
 def loop():
-    engine = Intelligence(settings.distance_sensor, settings.brightness_sensor)
+    engine = Intelligence(settings.brightness_sensor)
     waiting_leds_state()
+    next_report_at = 0
 
     while True:
         if not is_button_pressed(settings.start_button):
-            monitor_idle_state(engine)
+            now = time.monotonic()
+            if now >= next_report_at:
+                monitor_idle_state()
+                next_report_at = now + 0.125
+            time.sleep(0.01)
             continue
 
         try:

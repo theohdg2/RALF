@@ -1,35 +1,21 @@
-# Paramètres de mission (hauteur et angle d'ouverture)
-# Hauteurs en cm au-dessus du sol. Angle d’ouverture en degrés.
-START_PROPAGATION_HEIGHT = 185  # Premier repère : ouverture de la trappe
-END_PROPAGATION_HEIGHT = 165    # Deuxième repère : fermeture de la trappe
-STOP_PROPAGATION_HEIGHT = 145   # Troisième repère : arrêt
-TRAPDOOR_OPEN_ANGLE = 135
+# Paramètres de mission
+# Angle absolu du servo : 90° fermé, 127,5° donne 37,5° d’ouverture.
+TRAPDOOR_OPEN_ANGLE = 127.5
 
-# Puissances des moteurs
-# Commandes PWM en pourcentage.
-MOTOR_POWER_BEFORE_RELEASE = 100  # Avant le premier scotch : trappe fermee
-MOTOR_POWER_DURING_RELEASE = 100  # Entre le 1er et le 2e : trappe ouverte
-MOTOR_POWER_AFTER_RELEASE = 100  # Entre le 2e et le 3e : trappe fermee
+# Puissances des moteurs (% PWM)
+MOTOR_POWER_BEFORE_RELEASE = 70
+MOTOR_POWER_DURING_RELEASE = 70
+MOTOR_POWER_AFTER_RELEASE = 70
 
 # Broches
-MOTOR_PORT = "M2"  # M1 : GP20/GP21, M2 : GP10/GP11, M3 : GP14/GP15, M4 : GP12/GP13
+MOTOR_PORT = "M2"
 TRAPDOOR_GP = 3
 START_BUTTON_GP = 28
 BRIGHTNESS_SENSOR_GP = 26
 
-# Sécurité
-SENSOR_BELOW_CABLE_CM = 16  # Decalage vertical entre le cable et le capteur
-SECURITY_LEEWAY = 1
-MAX_INVALID_READINGS = 8
-DISTANCE_SAMPLES = 3
-MAX_HEIGHT_CHANGE_CM_PER_READING = 10
-MAX_MEDIAN_JUMP_CM = 20  # Plafond absolu du saut de médiane après des rejets
+# Sécurité et détection optique
+BRIGHTNESS_BLACK_MIN_PERCENT = 28
+BRIGHTNESS_CONFIRM_SAMPLES = 5
+MIN_PHASE_INTERVAL_S = 1
 SENSOR_READ_INTERVAL_S = 0.005
-MAX_RUN_TIME_S = 300
 ERROR_RESET_HOLD_S = 2
-
-# Validation optique des repères.
-BRIGHTNESS_WHITE_MAX_PERCENT = 15
-BRIGHTNESS_CONFIRM_SAMPLES = 2
-BRIGHTNESS_DETECTION_WINDOW = 1
-STOP_BRIGHTNESS_DETECTION_WINDOW = 2

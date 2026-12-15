@@ -14,11 +14,9 @@ class ExtraTests(unittest.TestCase):
     def test_toml_has_three_independent_powers(self):
         with (BASE / 'settings.toml').open('rb') as f:
             p = tomllib.load(f)
-        self.assertEqual(p['MOTOR_POWER_BEFORE_RELEASE'], 100)
-        self.assertEqual(p['MOTOR_POWER_DURING_RELEASE'], 100)
-        self.assertEqual(p['MOTOR_POWER_AFTER_RELEASE'], 100)
-        self.assertLess(p['STOP_PROPAGATION_HEIGHT'], p['END_PROPAGATION_HEIGHT'])
-        self.assertLess(p['END_PROPAGATION_HEIGHT'], p['START_PROPAGATION_HEIGHT'])
+        self.assertEqual(p['MOTOR_POWER_BEFORE_RELEASE'], 70)
+        self.assertEqual(p['MOTOR_POWER_DURING_RELEASE'], 70)
+        self.assertEqual(p['MOTOR_POWER_AFTER_RELEASE'], 70)
 
     def test_servo_keeps_driver_and_calibration(self):
         class PWMOut:

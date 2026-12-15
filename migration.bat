@@ -29,4 +29,8 @@ if errorlevel 8 exit /b 1
 @REM     if errorlevel 8 exit /b 1
 @REM )
 
+if not exist "%destination%lib\wumons\" mkdir "%destination%lib\wumons"
+robocopy "%source%\lib\wumons" "%destination%lib\wumons" __init__.py /IS /IT /R:2 /W:1
+if errorlevel 8 exit /b 1
+
 exit /b 0

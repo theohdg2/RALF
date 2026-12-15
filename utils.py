@@ -2,17 +2,15 @@
 
 import time
 
-import settings
 from settings import (
     AvailableMusics,
-    DFRobot_URM09,
     brightness_sensor,
     motor,
     trapdoor,
     wumons_leds,
     wumons_music_player,
 )
-from wumons import Sensor, i2c
+from wumons import Sensor
 
 
 def colour_from_rgb(r, g, b):
@@ -26,11 +24,6 @@ def colour_from_rgb(r, g, b):
 def forward(speed: int = 100):
     speed = round(min(100, max(0, speed)))
     motor.set_speed(speed)
-
-
-def backward(speed: int = 100):
-    speed = round(min(100, max(0, speed)))
-    motor.set_speed(-speed)
 
 
 def stop():
@@ -51,37 +44,18 @@ def is_button_pressed(button: Sensor, precision: int = 30000) -> bool:
     return button.get_value() <= precision
 
 
-def initialize_ultrasonic_sensor() -> bool:
-    try:
-        settings.distance_sensor = DFRobot_URM09(i2c)
-        return True
-    except Exception as e:
-        print(f"Error initializing ultrasonic sensor: {e}")
-        return False
-
-
 def play_music(music_sequence: list):
     if not isinstance(music_sequence, list):
         raise TypeError("Invalid music sequence. Expected a list of notes.")
     wumons_music_player.play(music_sequence)
 
 
-def get_height() -> int | None:
-    """Retourne la distance brute au sol si le capteur est initialisé."""
-    sensor = settings.distance_sensor
-    return sensor.get_distance() if sensor is not None else None
+def brightness_percent(adc_value):
+    return adc_value * 100 / 65535
 
 
-def get_brightness() -> float:
-    return brightness_sensor.get_value() * 100 / 65535
-
-
-def read_sensor_snapshot():
-    """Return a simple snapshot of the current sensed values in the same units used by the robot."""
-    return {
-        "brightness_percent": get_brightness(),
-        "height_cm": get_height(),
-    }
+def get_brightness():
+    return brightness_percent(brightness_sensor.get_value())
 
 
 def error_leds_state():
