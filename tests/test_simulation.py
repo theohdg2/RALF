@@ -1,10 +1,19 @@
 """Tests de reproductibilite du simulateur."""
 import unittest
+from types import SimpleNamespace
 
 import simulation
 
 
 class SimulationTests(unittest.TestCase):
+    def test_black_only_simulates_three_dark_markers_by_default(self):
+        config = SimpleNamespace(TAPE_ORDER="black_only")
+        env = simulation.SimEnvironment(17, config, simulation.SimParameters())
+        self.assertEqual(env.cable_brightness, 8)
+        self.assertEqual((env.first_markers_brightness, env.stop_marker_brightness), (61, 61))
+        env = simulation.SimEnvironment(17, config, simulation.SimParameters(final_marker="none"))
+        self.assertEqual(env.stop_marker_brightness, 8)
+
     def test_campaign_repeats_results_and_preserves_seed_order(self):
         config = simulation.load_settings(simulation.ROOT / "settings.toml")
         config.update(simulation.SIMULATION_MARKER_HEIGHTS)

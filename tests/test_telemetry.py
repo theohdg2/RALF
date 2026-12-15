@@ -39,6 +39,19 @@ class TelemetryTests(unittest.TestCase):
     def command(self, action, ident, **fields):
         return dict(type="command", action=action, id=ident, **fields)
 
+    def test_ldr_percent_is_preserved_in_live_and_archive_json(self):
+        with patch.dict(sys.modules):
+            engine, _, _, _, _ = load_module([])
+        for raw, archive_only, expected in ((4000, False, 6.1036), (40000, True, 61.0361)):
+            with self.subTest(raw=raw):
+                engine.brightness_sensor.get_value = lambda: raw
+                self.telemetry._last_send = -1
+                self.assertTrue(self.telemetry.send_telemetry(
+                    raw * 100 / 65535, "idle", False, archive_only=archive_only))
+                packet = self.uart.output[-1]
+                self.assertEqual(packet["type"], "mission_sample" if archive_only else "telemetry")
+                self.assertAlmostEqual(packet["luminosite_pct"], expected, places=4)
+
     def test_motor_test_checks_power_deduplication_and_command_priority(self):
         requests = []
         self.telemetry.configure(lambda mode: None, lambda: None, None,
@@ -101,26 +114,13 @@ class TelemetryTests(unittest.TestCase):
         self.assertEqual(commands, [(0, 67), (0.5, 0)])
         self.assertFalse(self.telemetry._motor_test_active)
 
-    def test_comparison_start_is_explicit_and_never_uses_normal_start(self):
-        starts = []
-        self.telemetry.configure(lambda mode: starts.append(("normal", mode)), None, None,
-                                 on_comparison_start=lambda mode, sensor: starts.append((mode, sensor)))
-        self.uart.queue(self.command("start", "invalid", comparison="both"),
-                        self.command("start", "valid", comparison="distance"))
-        self.telemetry.poll()
-        self.assertEqual(starts, [("dev", "distance")])
-        self.assertEqual([ack["ok"] for ack in self.uart.output], [False, True])
-        self.assertTrue(self.telemetry.send_status())
-        self.assertIs(self.uart.output[-1]["comparison_available"], True)
-
     def test_config_export_preserves_pico_settings_and_uses_applied_values(self):
         source = (BASE / "settings.toml").read_bytes()
         original = tomllib.loads(source.decode("utf-8"))
         self.telemetry.set_mission_settings({
-            "start_propagation_height": 178,
-            "start_height_check": False,
-            "tape_order": "white_only",
-            "brightness_white_max_percent": 12,
+            "brightness_black_min_percent": 43,
+            "min_phase_interval_s": 1.5,
+            "trapdoor_open_angle": 157.5,
         })
         self.uart.queue({"type": "config_request", "id": "test-export"})
         with patch.object(self.telemetry, "open", mock_open(read_data=source), create=True):
@@ -133,14 +133,12 @@ class TelemetryTests(unittest.TestCase):
         self.assertEqual([frame["index"] for frame in chunks], list(range(len(chunks))))
         self.assertTrue(all(frame["id"] == "test-export" for frame in chunks))
         exported = tomllib.loads("".join(frame["text"] for frame in chunks))
-        expected = dict(original, START_PROPAGATION_HEIGHT=178,
-                        START_HEIGHT_CHECK=0, TAPE_ORDER="white_only",
-                        BRIGHTNESS_WHITE_MAX_PERCENT=12)
+        expected = dict(original, BRIGHTNESS_BLACK_MIN_PERCENT=43,
+                        MIN_PHASE_INTERVAL_S=1.5, TRAPDOOR_OPEN_ANGLE=157.5)
         self.assertEqual(exported, expected)
-        self.assertIs(type(exported["START_HEIGHT_CHECK"]), int)
 
     def test_config_export_is_refused_during_a_mission(self):
-        self.telemetry.set_mission_settings({"start_propagation_height": 178})
+        self.telemetry.set_mission_settings({"trapdoor_open_angle": 127.5})
         self.telemetry.set_mission_active(True)
         self.uart.queue({"type": "config_request", "id": "busy"})
         with patch.object(self.telemetry, "open", create=True) as open_file:
@@ -151,20 +149,16 @@ class TelemetryTests(unittest.TestCase):
     def test_classic_export_keeps_shared_settings_and_omits_telemetry_options(self):
         source = (BASE / "settings.toml").read_text(encoding="utf-8")
         applied = {
-            "start_propagation_height": 178,
-            "security_leeway": 1,
-            "brightness_detection_window": 2,
-            "tape_order": "white_black",
-            "start_height_check": True,
-            "motor_power_arming": 40,
-            "brightness_white_max_percent": 13,
+            "brightness_black_min_percent": 43,
+            "min_phase_interval_s": 1.5,
+            "trapdoor_open_angle": 157.5,
         }
         exported = tomllib.loads(self.telemetry._export_settings_text(source, applied, "classic"))
         original = tomllib.loads(source)
         expected = {key: original[key] for _, keys in self.telemetry._CLASSIC_SETTINGS
                     for key in keys}
-        expected.update(START_PROPAGATION_HEIGHT=178, BRIGHTNESS_DETECTION_WINDOW=2,
-                        BRIGHTNESS_WHITE_MAX_PERCENT=13)
+        expected.update(BRIGHTNESS_BLACK_MIN_PERCENT=43, MIN_PHASE_INTERVAL_S=1.5,
+                        TRAPDOOR_OPEN_ANGLE=157.5)
         self.assertEqual(exported, expected)
         self.assertNotIn("TELEMETRY_RX_GP", exported)
         self.assertNotIn("TAPE_ORDER", exported)
@@ -172,18 +166,20 @@ class TelemetryTests(unittest.TestCase):
         self.assertNotIn("MOTOR_POWER_ARMING", exported)
         self.assertNotIn("BRIGHTNESS_RISE_DETECTION", exported)
         self.assertNotIn("BRIGHTNESS_SAMPLES", exported)
+        self.assertNotIn("BRIGHTNESS_WHITE_MAX_PERCENT", exported)
 
     def test_production_mission_transmits_settings_and_archive_samples(self):
         self.telemetry.mode = "prod"
-        settings = {"motor_power_arming": 40, "arming_end_offset_cm": 5}
-        self.assertTrue(self.telemetry.send_mission_event("start", settings=settings, phase="arming"))
+        settings = {"min_phase_interval_s": 1, "brightness_confirm_samples": 5}
+        self.assertTrue(self.telemetry.send_mission_event("start", settings=settings, phase="before_release"))
         self.assertTrue(self.telemetry.send_telemetry(
-            95, 10, "arming", False, {"median_cm": 95}, archive_only=True))
+            10, "before_release", False, {"phase_wait_s": 1.25}, archive_only=True))
         self.assertTrue(self.telemetry.send_mission_event("end", result="ok"))
         start, sample, end = self.uart.output
         self.assertEqual((start["event"], start["settings"]), ("start", settings))
-        self.assertEqual((sample["type"], sample["phase"], sample["diagnostics"]["median_cm"]),
-                         ("mission_sample", "arming", 95))
+        self.assertEqual((sample["type"], sample["phase"], sample["luminosite_pct"]),
+                         ("mission_sample", "before_release", 10))
+        self.assertEqual(sample["diagnostics"]["phase_wait_s"], 1.25)
         self.assertEqual((end["event"], end["result"]), ("end", "ok"))
 
     def test_production_status_is_sent_without_sensor_data_and_rate_limited(self):
@@ -268,8 +264,8 @@ class TelemetryTests(unittest.TestCase):
             return error
 
         self.telemetry.configure(None, None, None, on_mission_settings=apply)
-        updated = dict(original, start_propagation_height=25, motor_power_before_release=45)
-        invalid = dict(updated, stop_propagation_height=24, motor_power_before_release=90)
+        updated = dict(original, trapdoor_open_angle=155, motor_power_before_release=45)
+        invalid = dict(updated, trapdoor_open_angle=189, motor_power_before_release=90)
         self.uart.queue(self.command("mission_settings", "invalid", settings=invalid))
         self.telemetry.poll()
         self.assertFalse(self.uart.output[-1]["ok"])
@@ -294,7 +290,8 @@ class TelemetryTests(unittest.TestCase):
         self.assertFalse(self.uart.output[-1]["ok"])
         self.assertEqual(engine.mission_settings(), updated)
 
-    def test_robot_beeps_once_for_applied_website_settings(self):
+    def test_robot_applies_website_settings_and_uses_the_new_open_angle(self):
+        manual_angles = []
         with patch.dict(sys.modules):
             engine, log, _, _, engine_module = load_module([60])
             utils = sys.modules["utils"]
@@ -302,20 +299,24 @@ class TelemetryTests(unittest.TestCase):
                          "initialized_leds_state", "waiting_leds_state", "is_button_pressed"):
                 setattr(utils, name, lambda *_: None)
             utils.AvailableMusics.SETTINGS_APPLIED = ["settings"]
+            utils.set_trapdoor_position = lambda angle, **_: (manual_angles.append(angle), True)[1]
             sys.modules["settings"] = types.SimpleNamespace(
                 start_button=object(), distance_sensor=None, brightness_sensor=None,
-                telemetry_pins=lambda: (None, None))
+                telemetry_pins=lambda: (None, None), TRAPDOOR_OPEN_ANGLE=135)
             sys.modules["intelligence"] = engine_module
             sys.modules["telemetry"] = self.telemetry
             loop = runpy.run_path(str(BASE / "code.py"))["loop"]
 
         loop.__globals__["Intelligence"] = lambda *_: engine
         original = engine.mission_settings()
-        updated = dict(original, start_height_check=False)
+        updated = dict(original, trapdoor_open_angle=157.5)
         command = self.command("mission_settings", "valid", settings=updated)
         self.uart.queue(
-            self.command("mission_settings", "invalid", settings=dict(updated, start_height_check=0)),
+            self.command("trapdoor", "original-angle"),
+            self.command("mission_settings", "invalid", settings=dict(updated, trapdoor_open_angle=181)),
             command, command,
+            self.command("trapdoor", "applied-angle"),
+            self.command("trapdoor", "manual-angle", angle=120),
         )
 
         class EndOfIteration(Exception):
@@ -328,9 +329,12 @@ class TelemetryTests(unittest.TestCase):
         with self.assertRaises(EndOfIteration):
             loop()
         self.assertEqual([ack["ok"] for ack in self.uart.output if ack["type"] == "ack"],
-                         [False, True, True])
+                         [True, False, True, True, True, True])
         self.assertEqual(engine.mission_settings(), updated)
         self.assertEqual(log.count(("music", ["settings"])), 1)
+        self.assertEqual(manual_angles, [127.5, 157.5, 120])
+        self.assertEqual([frame["angle"] for frame in self.uart.output if "angle" in frame],
+                         [127.5, 157.5, 120])
 
     def test_trapdoor_uses_default_or_valid_angle_only_at_rest(self):
         angles = []
@@ -359,25 +363,3 @@ class TelemetryTests(unittest.TestCase):
         self.telemetry.poll()
         self.assertFalse(self.uart.output[-1]["ok"])
         self.assertEqual(angles, [135, 90, 180])
-
-    def test_stop_during_trapdoor_motion_prevents_motor_restart(self):
-        with patch.dict(sys.modules):
-            engine, calls, _, _, module = load_module(range(60, -1, -1))
-        self.telemetry.configure(None, module.stop, None)
-
-        def poll_stop():
-            self.telemetry.poll()
-            return self.telemetry.emergency_latched
-
-        def command_trapdoor(angle, should_stop=None):
-            calls.append(("trap", angle))
-            if should_stop is None:
-                return True
-            self.uart.queue(self.command("stop", "stop-during-opening"))
-            return not should_stop()
-
-        module.set_trapdoor_position = command_trapdoor
-        self.assertFalse(engine.run_intelligence(should_stop=poll_stop))
-        self.assertEqual([value for action, value in calls if action == "motor"], [37])
-        self.assertEqual(calls[-1], ("trap", 90))
-        self.assertTrue(self.uart.output[-1]["ok"])

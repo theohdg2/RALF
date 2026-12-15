@@ -99,49 +99,98 @@ function dashboard() {
   };
 }
 
-test("les champs optiques suivent le mode choisi", () => {
+test("le formulaire transmet 28 % et convertit 37,5 degres en angle servo", () => {
   const { el, run } = dashboard();
-  for (const [mode, hidden] of [
-    ["white_only", [false, true, true, true]],
-    ["black_white", [true, false, false, true]],
-    ["white_black", [true, false, false, true]],
-    ["contrast", [true, false, true, false]],
-  ]) {
-    el("tapeOrder").value = mode;
-    run("updateOpticalFields()");
-    assert.deepEqual(
-      ["whiteThresholdLabel", "relativeRiseLabel", "relativeDropLabel", "stopContrastLabel"]
-        .map(id => el(id).hidden),
-      hidden,
-    );
-  }
+  const form = el("missionSettings");
+  form.values = {
+    brightness_black_min_percent: "100",
+    trapdoor_open_angle: "37.5",
+  };
+  run(`
+    globalThis.FormData=class {constructor(form){return Object.entries(form.values);}};
+    const sentSettings=[];
+    action=(name,body)=>sentSettings.push({name,body});
+  `);
+  const event = { preventDefault() {} };
+  form.onsubmit(event);
+  assert.match(el("settingsFeedback").textContent, /moins de 100 %/);
+  assert.equal(run("sentSettings.length"), 0);
+  form.values.brightness_black_min_percent = "28";
+  form.onsubmit(event);
+  assert.equal(run("sentSettings.length"), 1);
+  assert.equal(run("sentSettings[0].name"), "mission_settings");
+  assert.equal(run("sentSettings[0].body.settings.brightness_black_min_percent"), 28);
+  assert.equal(run("sentSettings[0].body.settings.trapdoor_open_angle"), 127.5);
+});
+
+test("l’ouverture appliquée reste visible pendant la modification du formulaire", () => {
+  const { el, run } = dashboard();
+  const input = { name: "trapdoor_open_angle" };
+  el("missionSettings").querySelectorAll = () => [input];
+  run("connected=true; syncMissionSettings({trapdoor_open_angle:127.5});");
+  assert.equal(input.value, 37.5);
+  assert.match(el("missionAngleStatus").textContent, /37,5°/);
+
+  input.value = 42.5;
+  run("settingsDirty=true; syncMissionSettings({trapdoor_open_angle:127.5});");
+  assert.equal(input.value, 42.5);
+  assert.match(el("missionAngleStatus").textContent, /37,5°/);
+
+  run("settingsDirty=false; syncMissionSettings({trapdoor_open_angle:132.5});");
+  assert.equal(input.value, 42.5);
+  assert.match(el("missionAngleStatus").textContent, /42,5°/);
+  run("connected=false; syncMissionSettings(null);");
+  assert.equal(el("missionAngleStatus").hidden, true);
+});
+
+test("le délai entre phases reste visible en PROD pendant la mission", () => {
+  const { el, run } = dashboard();
+  el("dataState").dataset = {};
+  const snapshot = { connected: true, mode: "prod", active: true, emergency: false,
+    measures_live: false, phase_wait_s: 1.24 };
+  run(`updatePicoStatus(${JSON.stringify(snapshot)})`);
+  assert.equal(el("phaseWait").hidden, false);
+  assert.match(el("phaseWait").textContent, /1\.24 s/);
+  assert.match(el("dataState").textContent, /en pause/);
+  run(`updatePicoStatus(${JSON.stringify({ ...snapshot, phase_wait_s: 0 })})`);
+  assert.equal(el("phaseWait").hidden, true);
+  delete snapshot.phase_wait_s;
+  run(`updatePicoStatus(${JSON.stringify(snapshot)})`);
+  assert.equal(el("phaseWait").hidden, true);
+});
+
+test("les mesures fraîches et le journal utilisent le même pourcentage du LDR", async () => {
+  const { el, run, exportText } = dashboard();
+  const black = { type: "telemetry", distance_cm: 180, luminosite_pct: 40000 * 100 / 65535,
+    phase: "idle", trappe_ouverte: false, mode: "dev" };
+  const white = { ...black, luminosite_pct: 4000 * 100 / 65535 };
+  run(`updateMeasurements(${JSON.stringify(black)},true)`);
+  assert.equal(el("brightness").textContent, "61.04 %");
+  run(`updateMeasurements(${JSON.stringify(black)},false)`);
+  assert.equal(el("brightness").textContent, "—");
+  assert.equal(el("phase").textContent, "idle");
+  assert.equal(el("trapdoor").textContent, "Fermée");
+  run(`updateMeasurements(${JSON.stringify(white)},true)`);
+  assert.equal(el("brightness").textContent, "6.10 %");
+  run("updateMeasurements({luminosite_pct:0},true)");
+  assert.equal(el("brightness").textContent, "0.00 %");
+  run("updateMeasurements({luminosite_pct:null},true)");
+  assert.equal(el("brightness").textContent, "—");
+  const snapshot = { boot: "test", uptime_ms: 20, oldest: 1,
+    messages: [{ id: 1, ms: 10, data: white }, { id: 2, ms: 20, data: black }] };
+  run(`updateJournal(${JSON.stringify(snapshot)})`);
+  assert.match(el("journal").textContent, /Luminosité : 6\.10 %/);
+  const exported = await exportText();
+  assert.match(exported, /Luminosité : 61\.04 %/);
+  assert.ok(exported.includes(`"luminosite_pct":${white.luminosite_pct}`));
 });
 
 test("les commandes suivent le résumé et la comparaison précède les paramètres", () => {
-  const order = ['class="cards"', 'id="start"', 'id="triggerTitle"', 'id="comparisonTitle"', 'id="missionSettingsTitle"'];
+  const order = ['class="cards"', 'id="start"', 'id="triggerTitle"', 'id="missionSettingsTitle"'];
   for (let i = 1; i < order.length; i++) {
     assert.ok(page.indexOf(order[i - 1]) >= 0);
     assert.ok(page.indexOf(order[i]) > page.indexOf(order[i - 1]));
   }
-  assert.ok(page.indexOf('id="comparisonDriver"') < page.indexOf('id="comparisonSensor"'));
-  assert.ok(page.indexOf('id="comparisonSensor"') < page.indexOf('id="startComparison"'));
-});
-
-test("le capteur pilote est envoyé seulement par le bouton de comparaison", () => {
-  const { el, run } = dashboard();
-  run("connected=true; actualMode='prod'; let starts=[]; post=async (_url,body)=>{starts.push(body.get('comparison')); return {id:'start'};};");
-  el("comparisonDriver").value = "light";
-  run("buttons();");
-  assert.ok(el("startComparison").disabled);
-  el("startComparison").onclick();
-  assert.equal(run("starts.length"), 0);
-
-  run("comparisonAvailable=true; buttons();");
-  el("comparisonDriver").onchange();
-  assert.equal(el("comparisonSensor").textContent, "Ultrasons");
-  el("startComparison").onclick();
-  el("start").onclick();
-  assert.equal(run("JSON.stringify(starts)"), '["light",null]');
 });
 
 test("le curseur moteur envoie une impulsion seulement après validation et accepte zéro", async () => {
@@ -164,35 +213,6 @@ test("le curseur moteur envoie une impulsion seulement après validation et acce
   await Promise.resolve();
   await Promise.resolve();
   assert.equal(run("JSON.stringify(powers)"), '["60","0"]');
-});
-
-test("le récapitulatif distingue un retard, une avance et une détection manquante", () => {
-  const { el, run } = dashboard();
-  run("updateComparison({comparison_available:true,comparison_driver:'light',comparison_observed:28.5});");
-  assert.equal(el("comparisonSensor").textContent, "Ultrasons");
-  assert.equal(el("comparisonValue").textContent, "28.50 cm");
-  assert.ok(el("comparisonResult").hidden);
-
-  const markers = [
-    { marker: 1, action_ms: 420, observed_ms: 720, dual_ms: null, dual_at_action: false },
-    { marker: 2, action_ms: 820, observed_ms: 810, dual_ms: 820, dual_at_action: true },
-    { marker: 3, action_ms: 1200, observed_ms: null, dual_ms: null, dual_at_action: false,
-      dual_fallback_ms: 1215 },
-  ];
-  run(`updateComparison(${JSON.stringify({ comparison_available: true, last_comparison: { driver: "light", markers } })});`);
-  assert.equal(el("comparisonResult").hidden, false);
-  const rows = el("comparisonRows").children.map(row => row.children.map(cell => cell.textContent));
-  assert.deepEqual(rows, [
-    ["Ouverture", "420 ms", "720 ms", "+300 ms · observé plus tard", "Non à l’action"],
-    ["Fermeture", "820 ms", "810 ms", "-10 ms · quasi simultané", "Oui à l’action · première à 820 ms"],
-    ["Arrêt", "1200 ms", "Non détectée", "—", "Non à l’action · secours ultrasons à 1215 ms"],
-  ]);
-  assert.equal(run("comparisonDelta(250)"), "+250 ms · quasi simultané");
-  assert.equal(run("comparisonDelta(-250)"), "-250 ms · quasi simultané");
-  assert.equal(run("comparisonDelta(-251)"), "-251 ms · observé plus tôt");
-  markers[2].dual_at_action = null;
-  run(`updateComparison(${JSON.stringify({ comparison_available: true, last_comparison: { driver: "light", markers } })});`);
-  assert.match(el("comparisonRows").children[2].children[4].textContent, /^Indéterminé à l’action/);
 });
 
 test("les téléchargements de mission suivent l’ordre fourni par l’ESP32", () => {

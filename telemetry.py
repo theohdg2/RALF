@@ -12,7 +12,6 @@ _last_send = -1.0
 _last_status = -1.0
 _cache = []
 _on_start = None
-_on_comparison_start = None
 _on_stop = None
 _on_mode = None
 _on_trapdoor = None
@@ -24,16 +23,12 @@ _config_export = None
 _CONFIG_EXPORT_LIMIT = 8192
 _CONFIG_CHUNK_SIZE = 100
 _CLASSIC_SETTINGS = (
-    ("Parametres de mission", ("START_PROPAGATION_HEIGHT", "END_PROPAGATION_HEIGHT",
-                               "STOP_PROPAGATION_HEIGHT", "TRAPDOOR_OPEN_ANGLE")),
+    ("Parametres de mission", ("TRAPDOOR_OPEN_ANGLE",)),
     ("Puissances des moteurs", ("MOTOR_POWER_BEFORE_RELEASE", "MOTOR_POWER_DURING_RELEASE",
                                "MOTOR_POWER_AFTER_RELEASE")),
     ("Broches", ("MOTOR_PORT", "TRAPDOOR_GP", "START_BUTTON_GP", "BRIGHTNESS_SENSOR_GP")),
-    ("Securite", ("SENSOR_BELOW_CABLE_CM", "SECURITY_LEEWAY", "MAX_INVALID_READINGS",
-                  "DISTANCE_SAMPLES", "MAX_HEIGHT_CHANGE_CM_PER_READING", "MAX_MEDIAN_JUMP_CM",
-                  "SENSOR_READ_INTERVAL_S", "MAX_RUN_TIME_S", "ERROR_RESET_HOLD_S",
-                  "BRIGHTNESS_WHITE_MAX_PERCENT", "BRIGHTNESS_CONFIRM_SAMPLES",
-                  "BRIGHTNESS_DETECTION_WINDOW", "STOP_BRIGHTNESS_DETECTION_WINDOW")),
+    ("Securite", ("MIN_PHASE_INTERVAL_S", "SENSOR_READ_INTERVAL_S", "MAX_RUN_TIME_S",
+                  "ERROR_RESET_HOLD_S", "BRIGHTNESS_BLACK_MIN_PERCENT", "BRIGHTNESS_CONFIRM_SAMPLES")),
 )
 mode = "dev"
 mission_active = False
@@ -52,9 +47,8 @@ def _ensure_uart(tx=None, rx=None):
 
 
 def configure(on_start, on_stop, on_mode, *, tx=None, rx=None, on_trapdoor=None,
-              on_mission_settings=None, on_comparison_start=None, on_motor_test=None):
+              on_mission_settings=None, on_motor_test=None):
     global _on_start, _on_stop, _on_mode, _on_trapdoor, _on_mission_settings
-    global _on_comparison_start
     global _on_motor_test, _motor_test_active
     _ensure_uart(tx, rx)
     _on_start, _on_stop, _on_mode = on_start, on_stop, on_mode
@@ -62,7 +56,6 @@ def configure(on_start, on_stop, on_mode, *, tx=None, rx=None, on_trapdoor=None,
     _on_motor_test = on_motor_test
     _motor_test_active = False
     _on_mission_settings = on_mission_settings
-    _on_comparison_start = on_comparison_start
 
 
 def _send(data):
@@ -135,18 +128,15 @@ def _handle(command, blocked=False, motor_test_blocked=False):
                 return
             _ack(command, True, "Arret execute, maintenir le bouton du robot 2 s pour rearmer")
         elif action == "start":
-            comparison = command.get("comparison")
-            if emergency_latched:
+            if "comparison" in command:
+                _ack(command, False, "Commande de depart obsolete")
+            elif emergency_latched:
                 _ack(command, False, "Arret verrouille : maintenir le bouton du robot")
             elif mission_active:
                 _ack(command, False, "Mission deja en cours")
-            elif "comparison" in command and comparison not in ("light", "distance"):
-                _ack(command, False, "Capteur pilote invalide")
-            elif comparison is not None and _on_comparison_start is None:
-                _ack(command, False, "Comparaison des capteurs indisponible")
-            elif comparison is None and _on_start is None:
+            elif _on_start is None:
                 _ack(command, False, "Demarrage non configure")
-            elif (_on_start(mode) if comparison is None else _on_comparison_start(mode, comparison)) is False:
+            elif _on_start(mode) is False:
                 _ack(command, False, "Demarrage refuse par le programme")
             else:
                 mission_active = True
@@ -212,9 +202,6 @@ def _handle(command, blocked=False, motor_test_blocked=False):
 def _export_settings_text(source, applied, profile="telemetry"):
     """Remplace les seuls réglages de mission dans le TOML plat du robot."""
     updates = {key.upper(): value for key, value in applied.items()}
-    if "START_HEIGHT_CHECK" in updates:
-        # CircuitPython lit ce réglage comme un entier 0 ou 1 dans le TOML.
-        updates["START_HEIGHT_CHECK"] = int(updates["START_HEIGHT_CHECK"])
     lines = []
     classic_lines = {}
     for line in source.splitlines():
@@ -236,11 +223,10 @@ def _export_settings_text(source, applied, profile="telemetry"):
         if profile == "classic":
             classic_lines[name] = line
     if profile == "classic":
-        if applied["security_leeway"] > applied["brightness_detection_window"]:
-            raise ValueError("Classic exige une marge de secours inferieure ou egale a la fenetre optique")
         for key in updates:
             classic_lines[key] = key + " = " + json.dumps(updates[key])
-        classic_lines.setdefault("BRIGHTNESS_WHITE_MAX_PERCENT", "BRIGHTNESS_WHITE_MAX_PERCENT = 15")
+        classic_lines.setdefault("BRIGHTNESS_BLACK_MIN_PERCENT", "BRIGHTNESS_BLACK_MIN_PERCENT = 28")
+        classic_lines.setdefault("MIN_PHASE_INTERVAL_S", "MIN_PHASE_INTERVAL_S = 1")
         return "\n\n".join("\n".join(["# " + title] + [
             classic_lines[key] for key in keys if key in classic_lines
         ]) for title, keys in _CLASSIC_SETTINGS) + "\n"
@@ -365,8 +351,6 @@ def send_status():
               "emergency": emergency_latched}
     if _mission_settings is not None:
         packet["mission_settings"] = _mission_settings
-    if _on_comparison_start is not None:
-        packet["comparison_available"] = True
     if _on_motor_test is not None:
         packet["motor_test_available"] = True
     return _send(packet)
@@ -376,19 +360,19 @@ def send_mission_event(event, **details):
     return _send(dict(type="mission", event=event, **details))
 
 
-def send_transition(marker, source, distance_delta=None, optical_margin=None):
+def send_transition(marker, source, optical_margin=None):
     return _send({"type": "transition", "marker": marker, "source": source,
-                  "distance_delta_cm": distance_delta, "optical_margin_pct": optical_margin})
+                  "optical_margin_pct": optical_margin})
 
 
-def send_telemetry(distance, brightness, phase, trapdoor_open, diagnostics=None, archive_only=False):
+def send_telemetry(brightness, phase, trapdoor_open, diagnostics=None, archive_only=False):
     global _last_send
     _ensure_uart()
     now = time.monotonic()
     if now - _last_send < 0.2:
         return False
     _last_send = now
-    packet = {"type": "mission_sample" if archive_only else "telemetry", "distance_cm": distance,
+    packet = {"type": "mission_sample" if archive_only else "telemetry",
                   "luminosite_pct": brightness, "phase": phase,
                   "trappe_ouverte": bool(trapdoor_open), "mode": mode,
                   "mission_active": mission_active,

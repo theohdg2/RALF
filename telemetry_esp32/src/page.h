@@ -57,11 +57,6 @@ h2{font-size:21px;margin:0}
 .mission-fields label[hidden]{display:none}
 .mission-fields input,.mission-fields select{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:#111e2a;color:var(--text);font:inherit}
 .mission-fields input[type="checkbox"]{width:1.2rem;height:1.2rem;margin:0;accent-color:var(--blue)}
-.comparison-controls{margin-top:12px}
-.comparison-controls select{margin-left:6px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#111e2a;color:var(--text);font:inherit}
-.comparison-table{overflow:auto}
-.comparison-table table{border-collapse:collapse;width:100%;text-align:left}
-.comparison-table th,.comparison-table td{padding:9px 12px;border-bottom:1px solid var(--line)}
 #journal{overflow-anchor:none}
 .journal-limit select{margin-left:6px;padding:6px;border:1px solid var(--line);border-radius:8px;background:#111e2a;color:var(--text);font:inherit}
 </style></head><body><main>
@@ -69,7 +64,6 @@ h2{font-size:21px;margin:0}
 <div id="status">Connexion à l’ESP32…</div>
 <p id="dataState" class="data-state" role="status">Actualisation des mesures en attente de connexion.</p>
 <section class="cards">
-<div class="card"><span>Hauteur du câble</span><strong id="distance">—</strong></div>
 <div class="card"><span>Luminosité</span><strong id="brightness">—</strong></div>
 <div class="card"><span>Phase</span><strong id="phase">—</strong></div>
 <div class="card"><span>Trappe</span><strong id="trapdoor">—</strong></div>
@@ -80,7 +74,8 @@ h2{font-size:21px;margin:0}
 <button class="danger" id="stop">ARRÊT D’URGENCE</button>
 </div><div class="trapdoor-controls">
 <button id="openTrapdoor" disabled>Ouvrir la trappe</button>
-<div class="angle-controls"><label for="trapdoorAngle">Ouverture</label>
+<p id="missionAngleStatus" class="hint" hidden></p>
+<div class="angle-controls"><label for="trapdoorAngle">Ouverture manuelle</label>
 <input id="trapdoorAngle" type="range" min="0" max="90" value="0" disabled>
 <output id="trapdoorAngleValue" for="trapdoorAngle">0°</output></div>
 </div><div class="trapdoor-controls">
@@ -93,30 +88,9 @@ h2{font-size:21px;margin:0}
 <p class="hint">Après un arrêt d’urgence, maintiens le bouton du robot environ 2 s pour le réarmer.</p></section>
 <section class="controls" aria-labelledby="triggerTitle">
 <h2 id="triggerTitle">Déclenchements</h2>
-<p id="triggerDistance" class="hint">Ultrasons —</p>
+<p id="phaseWait" class="hint" hidden></p>
 <p id="triggerLight" class="hint">Luminosité —</p>
 <p id="lastTransition" role="status">Aucune transition reçue.</p>
-</section>
-<section class="controls" aria-labelledby="comparisonTitle">
-<h2 id="comparisonTitle">Comparaison des capteurs</h2>
-<div class="bar comparison-controls">
-<label for="comparisonDriver">Capteur pilote<select id="comparisonDriver" disabled>
-<option value="distance">Ultrasons</option><option value="light">Luminosité</option>
-</select></label>
-<span>Capteur observé <output id="comparisonSensor" for="comparisonDriver">Luminosité</output></span>
-<button id="startComparison" class="primary" disabled>Lancer une comparaison</button>
-</div>
-<p>Mesure du capteur observé <output id="comparisonValue">—</output></p>
-<p class="hint">Seul le capteur pilote déclenche les actions de cette mission. Les réglages de mission sont conservés.</p>
-<p class="hint" id="comparisonState" role="status">En attente du Pico.</p>
-<div class="comparison-table" id="comparisonResult" hidden>
-<p class="hint" id="comparisonReportTitle"></p>
-<p class="hint">Un écart de 250 ms ou moins est quasi simultané. La validation duale vérifie les deux capteurs au même tour de mesure.</p>
-<table>
-<thead><tr><th scope="col">Repère</th><th scope="col">Action réelle</th><th scope="col">Détection observée</th><th scope="col">Écart observé − action</th><th scope="col">Validation des deux</th></tr></thead>
-<tbody id="comparisonRows"></tbody>
-</table>
-</div>
 </section>
 <section class="controls" aria-labelledby="missionSettingsTitle">
 <h2 id="missionSettingsTitle">Paramètres de mission</h2>
@@ -124,28 +98,12 @@ h2{font-size:21px;margin:0}
 <form id="missionSettings">
 <fieldset id="missionInputs" disabled style="border:0;padding:0;margin:0">
 <div class="mission-fields">
-<label>Début du largage (cm)<input name="start_propagation_height" type="number" min="0.01" max="320" step="any" required></label>
-<label>Fin du largage (cm)<input name="end_propagation_height" type="number" min="0.01" max="320" step="any" required></label>
-<label>Arrêt (cm)<input name="stop_propagation_height" type="number" min="0.01" max="320" step="any" required></label>
-<label>Puissance en armement (%)<input name="motor_power_arming" type="number" min="1" max="100" step="any" required></label>
-<label>Décalage d’armement (cm, 0 = immédiat)<input name="arming_end_offset_cm" type="number" min="0" max="320" step="any" required></label>
-<label>Délai de validation du départ (s)<input name="start_validation_timeout_s" type="number" min="0.01" max="10" step="any" required></label>
-<label><span>Vérifier la hauteur avant le départ</span><input name="start_height_check" type="checkbox" checked disabled></label>
+<label>Ouverture de la trappe (°, 0 = fermée)<input name="trapdoor_open_angle" type="number" min="0" max="90" step="any" value="37.5" required></label>
+<label>Délai minimal entre deux actions (s, 0 pour désactiver)<input name="min_phase_interval_s" type="number" min="0" step="any" value="1" required></label>
 <label>Puissance avant (%)<input name="motor_power_before_release" type="number" min="1" max="100" step="any" required></label>
 <label>Puissance pendant (%)<input name="motor_power_during_release" type="number" min="1" max="100" step="any" required></label>
 <label>Puissance après (%)<input name="motor_power_after_release" type="number" min="1" max="100" step="any" required></label>
-<label>Déclenchement du début<select name="start_trigger_mode"><option value="distance">Ultrasons uniquement</option><option value="both">Les deux (premier seuil)</option><option value="dual">Validation des deux</option><option value="light">Luminosité uniquement</option></select></label>
-<label>Déclenchement de la fin<select name="end_trigger_mode"><option value="distance">Ultrasons uniquement</option><option value="both">Les deux (premier seuil)</option><option value="dual">Validation des deux</option><option value="light">Luminosité uniquement</option></select></label>
-<label>Déclenchement de l’arrêt<select name="stop_trigger_mode"><option value="distance">Ultrasons uniquement</option><option value="both">Les deux (premier seuil)</option><option value="dual">Validation des deux</option><option value="light">Luminosité uniquement</option></select></label>
-<label>Capteur sous le câble (cm)<input name="sensor_below_cable_cm" type="number" min="0" max="320" step="any" required></label>
-<label>Marge de secours (cm)<input name="security_leeway" type="number" min="0.01" max="10" step="any" required></label>
-<label>Demi-fenêtre optique début et fin (cm)<input name="brightness_detection_window" type="number" min="0.01" max="10" step="any" required></label>
-<label>Demi-fenêtre optique arrêt (cm)<input name="stop_brightness_detection_window" type="number" min="0.01" max="10" step="any" required></label>
-<label>Repère optique<select id="tapeOrder" name="tape_order"><option value="white_only" selected>Blanc seul</option><option value="black_white">Noir puis blanc</option><option value="white_black">Blanc puis noir</option><option value="contrast">Contraste simple (historique)</option></select></label>
-<label id="whiteThresholdLabel">Signal maximal du blanc seul (%)<input name="brightness_white_max_percent" type="number" min="0" max="95" step="any" value="15" required></label>
-<label id="relativeRiseLabel" hidden>Hausse du signal pour le noir (%)<input name="brightness_rise_detection" type="number" min="0.01" max="100" step="any" required></label>
-<label id="relativeDropLabel" hidden>Baisse du signal pour le blanc (%)<input name="brightness_drop_detection" type="number" min="0.01" max="100" step="any" required></label>
-<label id="stopContrastLabel" hidden>Contraste à l’arrêt, mode historique (%)<input name="stop_brightness_change_percent" type="number" min="0.01" max="100" step="any" required></label>
+<label>Seuil du noir à dépasser (%)<input name="brightness_black_min_percent" type="number" min="5" max="100" step="any" value="28" required></label>
 <label>Confirmations optiques<input name="brightness_confirm_samples" type="number" min="1" step="1" required></label>
 </div>
 <div class="bar">
@@ -206,9 +164,6 @@ let robotEmergency=false;
 let actualMode='inconnu';
 let settingsAvailable=false;
 let settingsDirty=false;
-let comparisonAvailable=false;
-let activeComparison='';
-let shownComparison='';
 let archiveSupported=false;
 let archiveClockBoot=null;
 let archiveClockRetry=0;
@@ -227,32 +182,26 @@ function stamp(ms){
  return day+' '+time+'.'+milliseconds;
 }
 const decimal=value=>value==null?'—':Number(value).toFixed(2);
+const signalPercent=value=>Number.isFinite(value)?decimal(value)+' %':'—';
 const delta=(value,unit)=>value==null?'—':(value>0?'+':'')+decimal(value)+' '+unit;
 function transitionLabel(t){
- const phase=['Fin de l’armement','Ouverture','Fermeture','Arrêt'][t.marker]||'Repère '+t.marker;
+ const phase=[null,'Ouverture','Fermeture','Arrêt'][t.marker]||'Repère '+t.marker;
  return phase+' · '+t.source.replace('luminosite','luminosité')+
-  (t.distance_delta_cm==null?'':' | Δ hauteur '+delta(t.distance_delta_cm,'cm'))+
   (t.optical_margin_pct==null?'':' | Marge optique '+delta(t.optical_margin_pct,'pt'));
 }
-function triggerDistanceLabel(d){
- return d.median_cm==null?'Ultrasons ignorés':'Ultrasons · médiane '+fmt(d.median_cm)+' cm · seuil '+fmt(d.distance_threshold_cm)+' cm · Δ '+delta(d.distance_delta_cm,'cm');
-}
 function triggerLightLabel(d){
- const band={white:' · bande attendue : blanc',black:' · bande attendue : noir'}[d.expected_band]||'';
- const window=d.window_low_cm==null?'':' · fenêtre '+fmt(d.window_low_cm)+'–'+fmt(d.window_high_cm)+' cm ('+(d.in_window?'dedans':'dehors')+')';
- const reference=d.brightness_reference_pct==null?'':' · réf. '+decimal(d.brightness_reference_pct)+' %';
- return 'Luminosité'+band+reference+' · seuil '+decimal(d.optical_threshold_pct)+' % · marge '+delta(d.optical_margin_pct,'pt')+window+' · confirmations '+d.confirmations+'/'+d.required;
+ return 'Luminosité · seuil '+decimal(d.optical_threshold_pct)+' % · marge '+
+  delta(d.optical_margin_pct,'pt')+' · confirmations '+d.confirmations+'/'+d.required;
 }
 function updateTriggerReadings(d){
- el('triggerDistance').textContent=d?triggerDistanceLabel(d):'Ultrasons —';
  el('triggerLight').textContent=d?triggerLightLabel(d):'Luminosité —';
 }
 function formatted(d){
  if(d.type==='transition')return transitionLabel(d);
  if(d.type==='ack')return 'CONFIRMATION | '+fmt(d.action)+' | '+(d.ok?'ACCEPTÉE':'REFUSÉE')+' | '+fmt(d.detail);
- if(d.type==='telemetry'||'distance_cm' in d){
-  const summary='Hauteur du câble : '+fmt(d.distance_cm)+' cm | Luminosité : '+fmt(d.luminosite_pct)+' % | Phase : '+fmt(d.phase)+' | Trappe : '+(d.trappe_ouverte==null?'—':d.trappe_ouverte?'ouverte':'fermée')+' | Mode : '+fmt(d.mode)+' | Mission : '+(d.mission_active?'active':'inactive')+' | Arrêt verrouillé : '+(d.emergency?'oui':'non');
-  return d.diagnostics?[summary,triggerDistanceLabel(d.diagnostics),triggerLightLabel(d.diagnostics)].join('\n'):summary;
+ if(d.type==='telemetry'){
+  const summary='Luminosité : '+signalPercent(d.luminosite_pct)+' | Phase : '+fmt(d.phase)+' | Trappe : '+(d.trappe_ouverte==null?'—':d.trappe_ouverte?'ouverte':'fermée')+' | Mode : '+fmt(d.mode)+' | Mission : '+(d.mission_active?'active':'inactive')+' | Arrêt verrouillé : '+(d.emergency?'oui':'non');
+  return d.diagnostics?[summary,triggerLightLabel(d.diagnostics)].join('\n'):summary;
  }
  return JSON.stringify(d);
 }
@@ -321,33 +270,24 @@ function updateDataState(live){
   actualMode==='prod'?'Actualisation des mesures en pause · PROD':
   active?'Actualisation des mesures active · DEV':'Actualisation en attente de mesures · DEV';
 }
-function updateOpticalFields(){
- const mode=el('tapeOrder').value;
- el('whiteThresholdLabel').hidden=mode!=='white_only';
- el('relativeRiseLabel').hidden=mode==='white_only';
- el('relativeDropLabel').hidden=mode==='white_only'||mode==='contrast';
- el('stopContrastLabel').hidden=mode!=='contrast';
-}
 function syncMissionSettings(values){
- settingsAvailable=Boolean(values);
+ const inputs=el('missionSettings').querySelectorAll('input[type="number"]');
+ settingsAvailable=Boolean(values)&&Array.from(inputs).every(input=>Number.isFinite(values[input.name]));
+ const angleStatus=el('missionAngleStatus');
+ const servoAngle=values?.trapdoor_open_angle;
+ const angleAvailable=connected&&Number.isFinite(servoAngle)&&servoAngle>=90&&servoAngle<=180;
+ angleStatus.hidden=!angleAvailable;
+ angleStatus.textContent=angleAvailable?
+  'Ouverture réglée pour la mission : '+(servoAngle-90).toLocaleString('fr-BE',{maximumFractionDigits:2})+'°':'';
  if(!settingsAvailable||settingsDirty)return;
- for(const input of el('missionSettings').querySelectorAll('input,select')){
-  if(input.type==='checkbox'){
-   input.disabled=typeof values[input.name]!=='boolean';
-   input.checked=values[input.name]!==false;
-  }else if(input.name==='brightness_white_max_percent'){
-   input.disabled=typeof values[input.name]!=='number';
-   if(!input.disabled)input.value=values[input.name];
-  }else input.value=values[input.name];
+ for(const input of inputs){
+  input.value=values[input.name]-(input.name==='trapdoor_open_angle'?90:0);
  }
- updateOpticalFields();
 }
 function buttons(){
  const blocked=!connected||robotActive||robotEmergency||actualMode==='inconnu';
  const busy=actionBusy||!!awaitId||configBusy;
  el('start').disabled=blocked||busy;
- el('startComparison').disabled=blocked||busy||!comparisonAvailable;
- el('comparisonDriver').disabled=blocked||busy||!comparisonAvailable;
  el('missionInputs').disabled=blocked||busy||!settingsAvailable;
  el('mode').disabled=blocked||busy;
  el('openTrapdoor').disabled=blocked||busy;
@@ -446,7 +386,7 @@ function updateConfigExport(state){
 }
 el('exportTelemetry').onclick=()=>requestConfigExport('telemetry');
 el('exportClassic').onclick=()=>requestConfigExport('classic');
-async function action(name,{mode,angle,settings,comparison,power}={}){
+async function action(name,{mode,angle,settings,power}={}){
  const sequence=++actionSequence;
  currentAction=name;
  actionBusy=true;
@@ -464,7 +404,6 @@ async function action(name,{mode,angle,settings,comparison,power}={}){
    settings:settings?JSON.stringify(settings):'',
   });
   if(name==='start'&&archiveSupported)parameters.set('epoch_ms',Date.now());
-  if(name==='start'&&comparison)parameters.set('comparison',comparison);
   if(name==='motor_test')parameters.set('power',power);
   const response=await post('/action',parameters);
   // Une réponse tardive de démarrage ne remplace pas l’affichage d’un arrêt plus récent.
@@ -493,29 +432,6 @@ async function action(name,{mode,angle,settings,comparison,power}={}){
 el('start').onclick=()=>{
  action('start');
 };
-function comparisonSensorName(sensor){
- return sensor==='distance'?'Ultrasons':'Luminosité';
-}
-function updateComparisonSensor(value){
- const driver=activeComparison||el('comparisonDriver').value;
- const observer=driver==='distance'?'light':'distance';
- el('comparisonSensor').textContent=comparisonSensorName(observer);
- el('comparisonValue').textContent=Number.isFinite(value)?
-  decimal(value)+(observer==='distance'?' cm':' %'):'—';
-}
-el('comparisonDriver').onchange=()=>updateComparisonSensor(null);
-el('startComparison').onclick=()=>{
- if(el('startComparison').disabled)return;
- action('start',{comparison:el('comparisonDriver').value});
-};
-el('stop').onclick=()=>{
- pendingAngle=null;
- motorOffPending=false;
- action('stop');
-};
-el('mode').onchange=()=>{
- action('mode',{mode:el('mode').checked?'prod':'dev'});
-};
 el('openTrapdoor').onclick=()=>{
  pendingAngle=null;
  action('trapdoor');
@@ -542,7 +458,6 @@ el('motorPower').onchange=()=>{
 };
 el('missionSettings').oninput=()=>{
  settingsDirty=true;
- updateOpticalFields();
 };
 el('missionSettings').onsubmit=event=>{
  event.preventDefault();
@@ -550,15 +465,18 @@ el('missionSettings').onsubmit=event=>{
  const form=el('missionSettings');
  const fields={};
  for(const [key,value] of new FormData(form)){
-  const isChoice=key.endsWith('_trigger_mode')||key==='tape_order';
-  fields[key]=isChoice?value:Number(value);
+  fields[key]=Number(value);
  }
- const heightCheck=form.elements.start_height_check;
- if(!heightCheck.disabled)fields.start_height_check=heightCheck.checked;
- if(!(fields.stop_propagation_height<fields.end_propagation_height&&fields.end_propagation_height<fields.start_propagation_height)){
-  el('settingsFeedback').textContent='Les hauteurs doivent respecter début > fin > arrêt.';
+ if(!Number.isFinite(fields.trapdoor_open_angle)||fields.trapdoor_open_angle<0||fields.trapdoor_open_angle>90){
+  el('settingsFeedback').textContent='L’ouverture doit être comprise entre 0 et 90°.';
   return;
  }
+ if(!Number.isFinite(fields.brightness_black_min_percent)||
+    fields.brightness_black_min_percent<5||fields.brightness_black_min_percent>=100){
+  el('settingsFeedback').textContent='Le seuil du noir doit être compris entre 5 % et moins de 100 %.';
+  return;
+ }
+ fields.trapdoor_open_angle+=90;
  el('settingsFeedback').textContent='En attente de confirmation du Pico…';
  action('mission_settings',{settings:fields});
 };
@@ -594,6 +512,7 @@ function updatePicoStatus(snapshot){
  motorTestAvailable=Boolean(snapshot.motor_test_available);
 
  updateDataState(snapshot.measures_live);
+ updatePhaseWait(snapshot.phase_wait_s);
  const status=el('status');
  status.textContent=connected?'Réception active':'Aucune donnée récente du Pico';
  status.className=connected?'good':'bad';
@@ -601,88 +520,27 @@ function updatePicoStatus(snapshot){
  el('modeState').textContent='Mode appliqué sur le Pico : '+actualMode.toUpperCase()+emergency;
  if(!actionBusy)el('mode').checked=actualMode==='prod';
 }
+function updatePhaseWait(seconds){
+ const countdown=el('phaseWait');
+ countdown.hidden=!Number.isFinite(seconds)||seconds<=0;
+ countdown.textContent=countdown.hidden?'':'Prochaine action autorisée dans '+decimal(Math.ceil(seconds*100)/100)+' s.';
+}
+function updateLiveMeasurements(data){
+ el('brightness').textContent=signalPercent(data?.luminosite_pct);
+ updateTriggerReadings(data?.diagnostics);
+}
 function updateMeasurements(data,live){
- el('distance').textContent=data.distance_cm==null?'—':fmt(data.distance_cm)+' cm';
- el('brightness').textContent=data.luminosite_pct==null?'—':fmt(data.luminosite_pct)+' %';
+ updateLiveMeasurements(live?data:null);
  el('phase').textContent=fmt(data.phase);
  el('trapdoor').textContent=data.trappe_ouverte==null?'—':data.trappe_ouverte?'Ouverte':'Fermée';
- updateTriggerReadings(live?data.diagnostics:null);
 }
 function updateMissionRecording(snapshot){
  el('missionDownload').hidden=!snapshot.mission_download;
  const status=el('recordingState');
- const refusal=snapshot.start_refusal;
- if(refusal){
-  const lastHeight=refusal.last_height_cm==null?'indisponible':refusal.last_height_cm+' cm';
-  status.textContent='Départ refusé · hauteur au-dessus de '+refusal.minimum_height_cm+
-   ' cm non confirmée. Dernière mesure : '+lastHeight+'.';
- }else if(snapshot.mission_recording){
+ if(snapshot.mission_recording){
   status.textContent='Enregistrement en cours.';
  }else{
   status.textContent=snapshot.mission_download?'Mesures et paramètres disponibles.':'Aucune mission enregistrée.';
- }
-}
-function comparisonTime(ms){
- return Number.isFinite(ms)?ms+' ms':'Non détectée';
-}
-function comparisonDelta(difference){
- if(difference===null)return '—';
- const timing=Math.abs(difference)<=250?'quasi simultané':
-  difference<0?'observé plus tôt':'observé plus tard';
- return (difference>0?'+':'')+difference+' ms · '+timing;
-}
-function updateComparison(snapshot){
- comparisonAvailable=Boolean(snapshot.comparison_available);
- activeComparison=snapshot.comparison_driver||'';
- if(activeComparison)el('comparisonDriver').value=activeComparison;
- const report=snapshot.last_comparison;
- updateComparisonSensor(snapshot.comparison_observed);
- const state=el('comparisonState');
- if(activeComparison){
-  state.textContent='Comparaison en cours · pilote '+comparisonSensorName(activeComparison)+'.';
- }else if(!comparisonAvailable){
-  state.textContent='Comparaison indisponible : mise à jour ou connexion du Pico nécessaire.';
- }else{
-  state.textContent=report?'Dernière comparaison terminée.':'Aucune comparaison enregistrée.';
- }
-
- const result=el('comparisonResult');
- result.hidden=!report||Boolean(activeComparison);
- if(!report)return;
- const reportKey=JSON.stringify(report);
- if(reportKey===shownComparison)return;
- shownComparison=reportKey;
- el('comparisonReportTitle').textContent='Pilote '+comparisonSensorName(report.driver)+
-  ' · temps écoulé depuis le début de la mission.';
- const rows=el('comparisonRows');
- rows.replaceChildren();
- for(const [index,name] of ['Ouverture','Fermeture','Arrêt'].entries()){
-  const marker=report.markers?.find(item=>item.marker===index+1)||{};
-  const hasAction=Number.isFinite(marker.action_ms);
-  const hasObservation=Number.isFinite(marker.observed_ms);
-  const difference=hasAction&&hasObservation?marker.observed_ms-marker.action_ms:null;
-  let dualAtAction='—';
-  if(hasAction){
-   dualAtAction=marker.dual_at_action===true?'Oui à l’action':
-    marker.dual_at_action===false?'Non à l’action':'Indéterminé à l’action';
-  }
-  const firstDual=Number.isFinite(marker.dual_ms)?' · première à '+comparisonTime(marker.dual_ms):'';
-  const fallback=Number.isFinite(marker.dual_fallback_ms)?
-   ' · secours ultrasons à '+comparisonTime(marker.dual_fallback_ms):'';
-  const cells=[
-   name,
-   hasAction?comparisonTime(marker.action_ms):'Non exécutée',
-   comparisonTime(marker.observed_ms),
-   comparisonDelta(difference),
-   dualAtAction+firstDual+fallback,
-  ];
-  const row=document.createElement('tr');
-  for(const text of cells){
-   const cell=document.createElement('td');
-   cell.textContent=text;
-   row.append(cell);
-  }
-  rows.append(row);
  }
 }
 function archiveLabel(filename){
@@ -741,8 +599,8 @@ function updateCommand(command){
   el('settingsFeedback').textContent=command.detail;
   if(accepted)settingsDirty=false;
  }
- if(command.action==='trapdoor'&&accepted&&pendingAngle===null&&Number.isInteger(command.angle)){
-  updateAngle(command.angle-90);
+ if(command.action==='trapdoor'&&accepted&&pendingAngle===null&&Number.isFinite(command.angle)){
+  updateAngle(Math.round(command.angle-90));
  }
 }
 async function refresh(){
@@ -756,7 +614,6 @@ async function refresh(){
   updatePicoStatus(snapshot);
   updateMeasurements(snapshot.data||{},snapshot.measures_live);
   updateMissionRecording(snapshot);
-  updateComparison(snapshot);
   updateMissionArchive(snapshot.mission_archive);
   updateConfigExport(snapshot.config_export);
   el('lastTransition').textContent=snapshot.last_transition?
@@ -772,6 +629,9 @@ async function refresh(){
    finishConfigExport('L’export de configuration a expiré.');
   }
   updateDataState(false);
+  updateLiveMeasurements(null);
+  updatePhaseWait(null);
+  el('missionAngleStatus').hidden=true;
   const status=el('status');
   status.textContent='Connexion ou données indisponibles ('+error.message+')';
   status.className='bad';

@@ -366,24 +366,23 @@ String bootId, latest = "null", appliedMode = "inconnu";
 String missionSettings = "null", commandSettings, lastTransition = "null";
 bool hasRobotMessage = false, active = false, emergency = false;
 bool picoOnline = false;
-bool comparisonAvailable = false;
+bool measurementCurrent = false;
 bool motorTestAvailable = false;
 uint32_t uartBytes = 0, uartFrames = 0, uartJsonErrors = 0, uartOverflows = 0;
 char line[1536];
 size_t used = 0;
 bool overflow = false;
 String commandId, commandAction, commandMode, commandStatus = "aucune", commandDetail;
-String commandComparison;
 uint32_t commandSent = 0, lastTry = 0;
-int attempts = 0, commandAngle = 0, appliedAngle = -1;
+int attempts = 0, commandAngle = 0;
+double appliedAngle = -1;
 int commandMotorPower = 0;
 bool waiting = false;
 
 constexpr size_t MISSION_CAPACITY = 2048;
 struct MissionRecord {
   uint32_t ms;
-  float height, brightness, median, distanceThreshold, distanceDelta;
-  float lightReference, lightThreshold, lightMargin, windowLow, windowHigh;
+  float brightness, lightThreshold, lightMargin, phaseWait;
   uint16_t confirmations, required;
   uint8_t phase, kind;
 };
@@ -392,10 +391,8 @@ size_t missionCount = 0, missionDropped = 0;
 uint32_t missionStart = 0, missionNumber = 0;
 bool recording = false;
 String recordedSettings, missionResult, missionMode;
-String startRefusal = "null";
-String missionComparison, recordedComparison = "null", lastComparison = "null";
-float comparisonObserved = NAN;
-uint32_t comparisonObservedAt = 0;
+double phaseWaitSeconds = 0;
+uint32_t phaseWaitMeasuredAt = 0;
 
 #ifndef RALF_USE_RELAY
 MissionArchive missionArchive;
@@ -428,7 +425,6 @@ uint64_t missionEpochAt(uint64_t uptime) {
 #endif
 
 uint8_t missionPhase(const char *phase) {
-  if (!strcmp(phase, "arming")) return 0;
   if (!strcmp(phase, "before_release")) return 1;
   if (!strcmp(phase, "during_release")) return 2;
   if (!strcmp(phase, "after_release")) return 3;
@@ -448,30 +444,18 @@ void recordMission(JsonDocument &doc, const char *type) {
       missionStartedMs = monotonicMs();
       missionStartedEpochMs = missionEpochAt(missionStartedMs);
 #endif
-      startRefusal = "null";
       missionCount = missionDropped = 0;
       missionStart = millis();
       missionNumber++;
       recordedSettings = "";
       serializeJson(doc["settings"], recordedSettings);
       missionMode = doc["mode"] | "";
-      missionComparison = doc["comparison"] | "";
-      recordedComparison = "null";
-      comparisonObserved = NAN;
+      phaseWaitSeconds = 0;
       missionResult = "en_cours";
       recording = true;
       active = true;
-    } else if (!strcmp(event, "start_refused")) {
-      startRefusal = "";
-      serializeJson(doc, startRefusal);
-      active = false;
     } else if (recording && !strcmp(event, "end")) {
       missionResult = doc["result"] | "interrupted";
-      if (doc["comparison"].is<JsonObject>()) {
-        recordedComparison = "";
-        serializeJson(doc["comparison"], recordedComparison);
-        lastComparison = recordedComparison;
-      }
       recording = false;
       active = false;
 #ifndef RALF_USE_RELAY
@@ -484,34 +468,23 @@ void recordMission(JsonDocument &doc, const char *type) {
   bool transition = !strcmp(type, "transition");
   if (!transition && strcmp(type, "telemetry") && strcmp(type, "mission_sample")) return;
   JsonObject d = doc["diagnostics"].as<JsonObject>();
-  if (!transition && missionComparison.length()) {
-    comparisonObserved = missionComparison == "distance" ? (doc["luminosite_pct"] | NAN)
-                         : (d["median_cm"] | (doc["distance_cm"] | NAN));
-    comparisonObservedAt = millis();
+  if (!transition) {
+    phaseWaitSeconds = d["phase_wait_s"] | 0.0;
+    phaseWaitMeasuredAt = millis();
   }
   if (missionCount == MISSION_CAPACITY) {
     missionDropped++;
     return;
   }
-  uint8_t kind = 0;
-  if (transition) {
-    const char *source = doc["source"] | "";
-    kind = !strcmp(source, "ultrasons uniquement") ? 1 :
-           !strcmp(source, "luminosite uniquement") ? 2 :
-           !strcmp(source, "ultrasons et luminosite") ? 3 :
-           !strcmp(source, "secours ultrasons : validation optique absente") ? 5 : 4;
-  }
   missionRecords[missionCount++] = {
     millis() - missionStart,
-    doc["distance_cm"] | NAN, doc["luminosite_pct"] | NAN,
-    d["median_cm"] | NAN, d["distance_threshold_cm"] | NAN,
-    transition ? (doc["distance_delta_cm"] | NAN) : (d["distance_delta_cm"] | NAN),
-    d["brightness_reference_pct"] | NAN, d["optical_threshold_pct"] | NAN,
+    doc["luminosite_pct"] | NAN,
+    d["optical_threshold_pct"] | NAN,
     transition ? (doc["optical_margin_pct"] | NAN) : (d["optical_margin_pct"] | NAN),
-    d["window_low_cm"] | NAN, d["window_high_cm"] | NAN,
+    d["phase_wait_s"] | NAN,
     d["confirmations"] | uint16_t(0), d["required"] | uint16_t(0),
     transition ? (doc["marker"] | uint8_t(4)) : missionPhase(doc["phase"] | ""),
-    kind
+    uint8_t(transition)
   };
 }
 
@@ -533,7 +506,6 @@ void transmitCommand() {
   doc["id"] = commandId;
   doc["action"] = commandAction;
   if (commandAction == "mode") doc["mode"] = commandMode;
-  if (commandAction == "start" && commandComparison.length()) doc["comparison"] = commandComparison;
   if (commandAction == "trapdoor" && commandAngle) doc["angle"] = commandAngle;
   if (commandAction == "motor_test") doc["power"] = commandMotorPower;
   if (commandAction == "mission_settings") doc["settings"] = serialized(commandSettings);
@@ -573,7 +545,11 @@ void receiveData() {
             ++uartFrames;
             lastRobotMessageMs = millis();
             hasRobotMessage = true;
-            if (doc["mode"].is<const char*>()) appliedMode = doc["mode"].as<String>();
+            if (doc["mode"].is<const char*>()) {
+              const char *mode = doc["mode"].as<const char*>();
+              if (appliedMode != mode) measurementCurrent = false;
+              appliedMode = mode;
+            }
             active = doc["mission_active"] | active;
             emergency = doc["emergency"] | emergency;
           }
@@ -582,7 +558,6 @@ void receiveData() {
             serializeJson(doc["mission_settings"], missionSettings);
           }
           if (status) {
-            comparisonAvailable = doc["comparison_available"] | false;
             motorTestAvailable = doc["motor_test_available"] | false;
           }
           if (telemetry || ack || transition) {
@@ -593,6 +568,7 @@ void receiveData() {
             if (telemetry) {
               latest = clean;
               lastMeasurementMs = millis();
+              measurementCurrent = appliedMode == "dev";
             }
           }
           if (ack && doc["id"].as<String>() == commandId) {
@@ -603,7 +579,7 @@ void receiveData() {
               connectionLog("[Pico] Reglages %s apres %lu ms : %s.", commandStatus.c_str(),
                             static_cast<unsigned long>(millis() - commandSent), commandDetail.c_str());
             }
-            if (commandAction == "trapdoor") appliedAngle = doc["angle"] | -1;
+            if (commandAction == "trapdoor") appliedAngle = doc["angle"] | -1.0;
           }
         }
       }
@@ -621,27 +597,21 @@ void sendError(int status, const char *detail) {
   server.send(status, "application/json", body);
 }
 constexpr char MissionColumns[] =
-    "temps_ms\ttype\tphase\thauteur_cable_cm\tluminosite_pct\tmediane_cm\tseuil_cm\tdelta_cm\t"
-    "ref_pct\tseuil_optique\tmarge_optique\tfenetre_min_cm\tfenetre_max_cm\tconfirmations\trequises\n";
+    "temps_ms\ttype\tphase\tluminosite_pct\tseuil_optique\tmarge_optique\tattente_s\tconfirmations\trequises\n";
 
 String missionMetadata() {
-  String metadata = "# resultat: " + missionResult + "\n# mode: " + missionMode +
+  return "# resultat: " + missionResult + "\n# mode: " + missionMode +
          "\n# lignes non conservees: " + String(missionDropped) +
          "\n# parametres JSON: " + recordedSettings + "\n";
-  if (recordedComparison != "null") metadata += "# comparaison JSON: " + recordedComparison + "\n";
-  return metadata;
 }
 
 void appendMissionRow(String &chunk, const MissionRecord &record) {
-  const char *phases[] = {"arming", "before_release", "during_release", "after_release", "inconnue"};
-  const char *kinds[] = {"mesure", "ultrasons", "luminosite", "deux capteurs", "fin armement",
-                         "secours ultrasons : validation optique absente"};
-  char row[256];
-  snprintf(row, sizeof(row), "%lu\t%s\t%s\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%u\t%u\n",
-           static_cast<unsigned long>(record.ms), kinds[record.kind], phases[min(record.phase, uint8_t(4))],
-           record.height, record.brightness, record.median, record.distanceThreshold, record.distanceDelta,
-           record.lightReference, record.lightThreshold, record.lightMargin, record.windowLow, record.windowHigh,
-           record.confirmations, record.required);
+  const char *phases[] = {"inconnue", "before_release", "during_release", "after_release", "inconnue"};
+  char row[128];
+  snprintf(row, sizeof(row), "%lu\t%s\t%s\t%.2f\t%.2f\t%.2f\t%.2f\t%u\t%u\n",
+           static_cast<unsigned long>(record.ms), record.kind ? "transition optique" : "mesure",
+           phases[min(record.phase, uint8_t(4))], record.brightness, record.lightThreshold,
+           record.lightMargin, record.phaseWait, record.confirmations, record.required);
   chunk += row;
 }
 
@@ -768,23 +738,15 @@ void actionRequest() {
   }
   String action = server.arg("action");
   String mode = server.arg("mode");
-  const String comparison = server.arg("comparison");
+  if (action == "start" && server.hasArg("comparison")) {
+    sendError(400, "Commande de depart obsolete, recharger la page"); return;
+  }
   if (action != "start" && action != "stop" && action != "mode" && action != "trapdoor" &&
       action != "mission_settings" && action != "motor_test") {
     sendError(400, "Action inconnue"); return;
   }
   if (action == "mode" && mode != "prod" && mode != "dev") {
     sendError(400, "Mode invalide"); return;
-  }
-  if (comparison.length()) {
-    if (action != "start" || (comparison != "distance" && comparison != "light")) {
-      sendError(400, "Capteur pilote de comparaison invalide");
-      return;
-    }
-    if (!picoOnline || !comparisonAvailable) {
-      sendError(409, "Mode comparaison indisponible sur le Pico");
-      return;
-    }
   }
   int motorPower = 0;
   if (action == "motor_test") {
@@ -865,9 +827,7 @@ void actionRequest() {
   commandId = bootId + "-" + String(++commandNumber);
   commandAction = action; commandMode = mode; commandAngle = angle;
   commandMotorPower = motorPower;
-  commandComparison = comparison;
   if (action == "start") {
-    startRefusal = "null";
 #ifndef RALF_USE_RELAY
     setMissionClock(server.arg("epoch_ms"));
 #endif
@@ -911,7 +871,7 @@ void dataRequest() {
   doc["oldest"] = count ? journal[(head + LIMIT - count) % LIMIT].id : sequence + 1;
   doc["age_ms"] = hasRobotMessage ? millis() - lastRobotMessageMs : 0;
   doc["connected"] = picoOnline;
-  doc["measures_live"] = picoOnline && appliedMode == "dev" && latest != "null" &&
+  doc["measures_live"] = picoOnline && measurementCurrent &&
                          millis() - lastMeasurementMs <= LiveMeasurementTimeoutMs;
   doc["mode"] = appliedMode;
   doc["active"] = active;
@@ -920,16 +880,13 @@ void dataRequest() {
   doc["mission_settings"] = serialized(missionSettings);
   doc["last_transition"] = serialized(lastTransition);
   doc["mission_recording"] = recording;
-  doc["comparison_available"] = picoOnline && comparisonAvailable;
-  doc["comparison_driver"] = recording ? missionComparison : "";
-  if (recording && missionComparison.length() && millis() - comparisonObservedAt <= LiveMeasurementTimeoutMs &&
-      !isnan(comparisonObserved)) {
-    doc["comparison_observed"] = comparisonObserved;
+  const uint32_t phaseWaitAgeMs = millis() - phaseWaitMeasuredAt;
+  if (recording && active && picoOnline && !emergency &&
+      phaseWaitAgeMs <= LiveMeasurementTimeoutMs && phaseWaitSeconds > 0) {
+    doc["phase_wait_s"] = max(0.0, phaseWaitSeconds - phaseWaitAgeMs / 1000.0);
   } else {
-    doc["comparison_observed"] = nullptr;
+    doc["phase_wait_s"] = nullptr;
   }
-  doc["last_comparison"] = serialized(lastComparison);
-  doc["start_refusal"] = serialized(startRefusal);
   doc["mission_download"] = missionNumber > 0 && !recording && !active;
 #ifndef RALF_USE_RELAY
   missionArchive.status(doc["mission_archive"].to<JsonObject>());
@@ -1062,6 +1019,7 @@ void loop() {
   serviceRobot();
   if (picoOnline && millis() - lastRobotMessageMs > PicoPresenceTimeoutMs) {
     picoOnline = false;
+    measurementCurrent = false;
     connectionLog("[Pico] Liaison UART perdue : aucune trame valide depuis 5 s.");
   }
   static bool uartWarningReported = false;

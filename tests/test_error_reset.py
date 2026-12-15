@@ -36,19 +36,6 @@ class ErrorResetTests(unittest.TestCase):
         self.assertLess(clock.t, 7.08)
         self.assertTrue(button_pressed(object()))
 
-    def test_incoherent_jump_prints_variation_and_samples(self):
-        with patch.dict(sys.modules):
-            engine, log, _, _, _ = load_module(
-                [60, 60, 60, 50, 50], overrides={"MAX_INVALID_READINGS": 1})
-        output = io.StringIO()
-        with contextlib.redirect_stdout(output):
-            self.assertFalse(engine.run_intelligence())
-        self.assertIn("-16.67 %", output.getvalue())
-        self.assertIn("60 -> 50 cm", output.getvalue())
-        self.assertIn("[(50, 60.0), (50, 60.0)]", output.getvalue())
-        self.assertIn(("error_leds", None), log)
-
-
     def test_development_mode_persists_across_missions_and_toggles_back(self):
         with patch.dict(sys.modules):
             engine, _, _, _, engine_module = load_module([60])
@@ -100,18 +87,33 @@ class ErrorResetTests(unittest.TestCase):
             ("mission", False), ("ready", False),
         ])
 
-    def test_in_mission_reporting_reuses_sensor_readings(self):
+    def test_physical_press_starts_real_optical_controller_without_ultrasound(self):
+        class EndOfTest(Exception):
+            pass
+
         with patch.dict(sys.modules):
-            engine, _, sensor, clock, _ = load_module(range(60, -1, -1))
-        reported = []
-        self.assertTrue(engine.run_intelligence(
-            sample_reporter=lambda *details: reported.append((clock.t, details))))
-        self.assertGreater(len(reported), 1)
-        self.assertEqual(reported[0][1][:4], (1, 57, 58, 19))
-        self.assertEqual(reported[0][1][7], 60)
-        optical = next(details for _, details in reported if details[11] is not None)
-        self.assertAlmostEqual(optical[11], 72)
-        self.assertAlmostEqual(optical[12], -12)
-        self.assertTrue(all(b[0] - a[0] >= 0.125
-                            for a, b in zip(reported, reported[1:])))
-        self.assertEqual(sensor.heights, list(range(60, sensor.heights[-1] - 1, -1)))
+            engine, log, _, clock, engine_module = load_module(
+                [61] * 5 + ([8] * 210 + [61] * 5) * 2)
+            utils = sys.modules["utils"]
+            for name in ("get_brightness", "initialized_leds_state", "waiting_leds_state"):
+                setattr(utils, name, lambda: None)
+            button = object()
+
+            def pressed(_):
+                if clock.t > 2.4:
+                    raise EndOfTest
+                return 0.02 <= clock.t < 0.08
+
+            utils.is_button_pressed = pressed
+            sys.modules["settings"] = types.SimpleNamespace(
+                start_button=button, brightness_sensor=engine.brightness_sensor,
+                DEVELOPMENT_MODE_HOLD_S=2)
+            sys.modules["intelligence"] = engine_module
+            loop = runpy.run_path(str(BASE / "code.py"))["loop"]
+
+        loop.__globals__["Intelligence"] = lambda *_: engine
+        loop.__globals__["time"] = clock
+        with self.assertRaises(EndOfTest):
+            loop()
+        self.assertEqual([value for kind, value in log if kind == "motor"], [70, 70, 70])
+        self.assertIn(("trap", 127.5), log)

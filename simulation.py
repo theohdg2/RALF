@@ -23,27 +23,22 @@ import tomllib
 import types
 from dataclasses import dataclass
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_INITIAL_HEIGHT_CM = 255.0
 SIMULATION_MARKER_HEIGHTS = {
     "START_PROPAGATION_HEIGHT": 185,
     "END_PROPAGATION_HEIGHT": 165,
-    "STOP_PROPAGATION_HEIGHT": 140,
+    "STOP_PROPAGATION_HEIGHT": 145,
 }
 
 PROFILES = {
     "standard": {
-        "height_noise_cm": 0.25,
-        "height_false_rate": 0.005,
-        "height_no_echo_rate": 0.01,
         "brightness_noise_percent": 1.0,
         "brightness_false_rate": 0.005,
     },
     "stress": {
-        "height_noise_cm": 0.50,
-        "height_false_rate": 0.10,
-        "height_no_echo_rate": 0.10,
         "brightness_noise_percent": 2.0,
         "brightness_false_rate": 0.10,
     },
@@ -56,13 +51,10 @@ class SimParameters:
     speed_at_100_cm_s: float = 2.0
     marker_half_width_cm: float = 0.6
     cable_brightness: float | None = None
-    black_marker_brightness: float = 80.0
+    black_marker_brightness: float | None = None
     white_marker_brightness: float = 6.0
     final_marker_brightness: float = 2.5
-    final_marker: str = "bright"
-    height_noise_cm: float = 0.25
-    height_false_rate: float = 0.005
-    height_no_echo_rate: float = 0.01
+    final_marker: str | None = None
     brightness_noise_percent: float = 1.0
     brightness_false_rate: float = 0.005
 
@@ -70,37 +62,13 @@ class SimParameters:
         if self.initial_height_cm <= cfg.START_PROPAGATION_HEIGHT + 2:
             raise ValueError("La hauteur initiale doit être au-dessus du premier repère.")
         if self.speed_at_100_cm_s <= 0 or self.marker_half_width_cm <= 0:
-            raise ValueError("La vitesse et la demi-largeur des rubans doivent être positives.")
-        for name in ("height_false_rate", "height_no_echo_rate", "brightness_false_rate"):
-            if not 0 <= getattr(self, name) <= 1:
-                raise ValueError("{} doit être compris entre 0 et 1.".format(name))
-        for name in ("height_noise_cm", "brightness_noise_percent"):
-            if getattr(self, name) < 0:
-                raise ValueError("{} doit être positif ou nul.".format(name))
-        if self.final_marker not in ("bright", "dark", "none"):
+            raise ValueError("La vitesse et la demi-largeur des rubans doivent ?tre positives.")
+        if not 0 <= self.brightness_false_rate <= 1 or self.brightness_noise_percent < 0:
+            raise ValueError("Bruit optique invalide.")
+        if self.final_marker not in (None, "bright", "dark", "none"):
             raise ValueError("Troisième repère invalide.")
         if self.initial_height_cm > 320:
             raise ValueError("Hauteur initiale hors de la portée 0–320 cm du logiciel.")
-
-
-class FakeDistance:
-    """Même interface que DFRobot_URM09 utilisée par Intelligence."""
-
-    def __init__(self, env):
-        self.env = env
-
-    def get_distance(self):
-        e = self.env
-        e.readings += 1
-        if e.rng.random() < e.sim.height_no_echo_rate:
-            e.no_echo += 1
-            return -1
-        value = (e.height - getattr(e.cfg, "SENSOR_BELOW_CABLE_CM", 0)
-                 + e.rng.gauss(0.0, e.sim.height_noise_cm))
-        if e.rng.random() < e.sim.height_false_rate:
-            e.distance_outliers += 1
-            value += e.rng.choice((-12.0, -8.0, 8.0, 12.0))
-        return round(value)
 
 
 class FakeBrightness:
@@ -112,6 +80,7 @@ class FakeBrightness:
     def get_value(self):
         e = self.env
         sim = e.sim
+        e.readings += 1
         c = e.cfg
         h = e.height
         if (abs(h - c.START_PROPAGATION_HEIGHT) <= sim.marker_half_width_cm
@@ -134,16 +103,15 @@ class SimEnvironment:
         self.seed = seed
         self.cfg = cfg
         self.sim = sim
-        white_only = getattr(cfg, "TAPE_ORDER", "white_only") == "white_only"
-        self.cable_brightness = (sim.cable_brightness if sim.cable_brightness is not None
-                                 else 61.0 if white_only else 10.0)
-        self.first_markers_brightness = (sim.white_marker_brightness if white_only
-                                         else sim.black_marker_brightness)
+        self.cable_brightness = 8.0 if sim.cable_brightness is None else sim.cable_brightness
+        black_brightness = 61.0 if sim.black_marker_brightness is None else sim.black_marker_brightness
+        self.first_markers_brightness = black_brightness
+        final_marker = sim.final_marker or "dark"
         self.stop_marker_brightness = {
             "bright": sim.final_marker_brightness,
-            "dark": sim.black_marker_brightness,
+            "dark": black_brightness,
             "none": self.cable_brightness,
-        }[sim.final_marker]
+        }[final_marker]
         self.rng = random.Random(seed)
         self.height = sim.initial_height_cm
         self.t = 0.0
@@ -151,10 +119,7 @@ class SimEnvironment:
         self.trap = 90
         self.events = []
         self.readings = 0
-        self.no_echo = 0
-        self.distance_outliers = 0
         self.brightness_outliers = 0
-        self.distance_sensor = FakeDistance(self)
         self.brightness_sensor = FakeBrightness(self)
 
     def sleep(self, duration):
@@ -191,14 +156,15 @@ class Simulator:
         self.current = None
         self.settings = types.SimpleNamespace(**config)
 
-        fake_utils = types.ModuleType("utils")
-        fake_utils.settings = self.settings
-        fake_utils.DFRobot_URM09 = FakeDistance
-        fake_utils.Sensor = FakeBrightness
+        utilities = importlib.util.spec_from_file_location("ralf_utils_simulation", ROOT / "utils.py")
+        fake_utils = importlib.util.module_from_spec(utilities)
+        fake_wumons = types.SimpleNamespace(Sensor=FakeBrightness, i2c=None)
+        with patch.dict(sys.modules, {"settings": self.settings, "wumons": fake_wumons}):
+            utilities.loader.exec_module(fake_utils)
         fake_utils.AvailableMusics = types.SimpleNamespace(BIRTHDAY=["note"], INIT_ERROR=["error"])
         fake_utils.forward = lambda power: self.current.forward(power)
         fake_utils.stop = lambda: self.current.stop()
-        fake_utils.set_trapdoor_position = lambda angle: self.current.set_trap(angle)
+        fake_utils.set_trapdoor_position = lambda angle, **_: self.current.set_trap(angle)
         fake_utils.play_music = lambda tune: self.current.event("music", tune)
         fake_utils.error_leds_state = lambda: self.current.event("error_leds", None)
         fake_utils.set_mission_leds = lambda red, green, blue: None
@@ -227,7 +193,7 @@ class Simulator:
         sim.validate(self.settings)
         env = SimEnvironment(seed, self.settings, sim)
         self.current = env
-        engine = self.engine_module.Intelligence(env.distance_sensor, env.brightness_sensor)
+        engine = self.engine_module.Intelligence(env.brightness_sensor)
         output = io.StringIO()
         transition_heights = {}
 
@@ -259,8 +225,6 @@ class Simulator:
             "stop_error_cm": round(stop_height - target[2], 3) if stop_height is not None else "",
             "elapsed_s": round(env.t, 3),
             "readings": env.readings,
-            "no_echo": env.no_echo,
-            "distance_outliers": env.distance_outliers,
             "brightness_outliers": env.brightness_outliers,
             "final_height_cm": round(env.height, 3),
         }
@@ -282,7 +246,7 @@ class Simulator:
 FIELDS = (
     "seed", "status", "start_cm", "end_cm", "stop_cm",
     "start_error_cm", "end_error_cm", "stop_error_cm",
-    "elapsed_s", "readings", "no_echo", "distance_outliers",
+    "elapsed_s", "readings",
     "brightness_outliers", "final_height_cm",
 )
 
@@ -364,7 +328,8 @@ def main(argv=None):
     parser.add_argument("--speed", type=float, default=2.0, help="Vitesse supposée à 100 %% PWM, en cm/s.")
     parser.add_argument("--initial-height", type=float, default=DEFAULT_INITIAL_HEIGHT_CM, help="Hauteur au départ (cm).")
     parser.add_argument("--marker-half-width", type=float, default=0.6, help="Demi-largeur des 3 rubans en cm.")
-    parser.add_argument("--final-marker", choices=("bright", "dark", "none"), default="bright")
+    parser.add_argument("--final-marker", choices=("bright", "dark", "none"),
+                        help="Dernier repère (sombre par défaut).")
     parser.add_argument("--settings", type=Path, default=None, help="Fichier de configuration.")
     parser.add_argument("--output", type=Path, default=None, help="Chemin CSV (défaut : results/...).")
     parser.add_argument("--show-failures", type=int, default=5, help="Nombre de seeds non conformes à afficher.")
@@ -375,8 +340,7 @@ def main(argv=None):
     if args.show_failures < 0:
         parser.error("--show-failures doit être >= 0")
     cfg = load_settings(args.settings or ROOT / "settings.toml")
-    if args.settings is None:
-        cfg.update(SIMULATION_MARKER_HEIGHTS)
+    cfg = {**SIMULATION_MARKER_HEIGHTS, **cfg}
     sim = build_sim_parameters(args)
     sim.validate(types.SimpleNamespace(**cfg))
     output = args.output or ROOT / "results" / "simulation_{}_{}_seed{}.csv".format(args.profile, args.count, args.seed)

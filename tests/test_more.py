@@ -19,7 +19,7 @@ class ExtraTests(unittest.TestCase):
             spec = importlib.util.spec_from_file_location("idle_utils", BASE / "utils.py")
             utils = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(utils)
-            for raw, expected in ((0, 0), (65535, 100), (1600, 2.44), (48000, 73.24)):
+            for raw, expected in ((0, 0), (4000, 6.1036), (40000, 61.0361), (65535, 100)):
                 with self.subTest(raw=raw):
                     settings.brightness_sensor.get_value.return_value = raw
                     self.assertAlmostEqual(utils.get_brightness(), expected, places=2)
@@ -47,11 +47,9 @@ class ExtraTests(unittest.TestCase):
     def test_toml_has_three_independent_powers(self):
         with (BASE / 'settings.toml').open('rb') as f:
             p = tomllib.load(f)
-        self.assertEqual(p['MOTOR_POWER_BEFORE_RELEASE'], 100)
-        self.assertEqual(p['MOTOR_POWER_DURING_RELEASE'], 100)
-        self.assertEqual(p['MOTOR_POWER_AFTER_RELEASE'], 100)
-        self.assertLess(p['STOP_PROPAGATION_HEIGHT'], p['END_PROPAGATION_HEIGHT'])
-        self.assertLess(p['END_PROPAGATION_HEIGHT'], p['START_PROPAGATION_HEIGHT'])
+        self.assertEqual(p['MOTOR_POWER_BEFORE_RELEASE'], 70)
+        self.assertEqual(p['MOTOR_POWER_DURING_RELEASE'], 70)
+        self.assertEqual(p['MOTOR_POWER_AFTER_RELEASE'], 70)
 
     def test_servo_keeps_driver_and_calibration(self):
         class PWMOut:

@@ -2,7 +2,7 @@ import time
 
 import settings
 from settings import *
-from wumons import Sensor, i2c
+from wumons import Sensor
 
 """
     :function colour_from_rgb: int
@@ -85,67 +85,18 @@ def is_button_pressed(button: Sensor, precision: int = 30000) -> bool:
     return button.get_value() <= precision
 
 
-"""
-    :function initialize_ultrasonic_sensor: bool
-    :description: This function initializes the ultrasonic sensor and returns True if successful, False otherwise.
-"""
-
-
-def initialize_ultrasonic_sensor() -> bool:
-    try:
-        settings.distance_sensor = DFRobot_URM09(i2c)
-        return True
-    except Exception as e:
-        print(f"Error initializing ultrasonic sensor: {e}")
-        return False
-
-
-"""
-    :function play_music: None
-    :description: This function plays a given music sequence using the wukong Music Player.
-"""
-
-
 def play_music(music_sequence: list):
     if not isinstance(music_sequence, list):
         raise TypeError("Invalid music sequence. Expected a list of notes.")
     wumons_music_player.play(music_sequence)
 
 
-"""
-    :function get_height: int|None
-    :description: This function retrieves the height measured by the distance sensor. If the distance sensor is not initialized, it returns None. Otherwise, it returns the distance in centimeters as an integer.
-"""
+def brightness_percent(adc_value):
+    return adc_value * 100 / 65535
 
 
-def get_height(test_mode: bool = False) -> int | None:
-    if test_mode:
-        import simulation
-        return simulation.get_height()
-    # Get the height from the distance sensor
-    sensor = settings.distance_sensor
-    return sensor.get_distance() if sensor is not None else None
-
-
-def get_brightness(test_mode: bool = False) -> float | None:
-    if test_mode:
-        import simulation
-        return simulation.get_brightness()
-    return brightness_sensor.get_value() * 100 / 65535
-
-
-def read_sensor_snapshot(test_mode: bool = False):
-    """Return a simple snapshot of the current sensed values in the same units used by the robot."""
-    return {
-        "brightness_percent": get_brightness(test_mode=test_mode),
-        "height_cm": get_height(test_mode=test_mode),
-    }
-
-
-"""
-    :function error_leds_state: None
-    :description: This function sets the LEDs to an error state by blinking red. It fills the LEDs with red color, shows the change
-"""
+def get_brightness():
+    return brightness_percent(brightness_sensor.get_value())
 
 
 def error_leds_state():

@@ -1,5 +1,7 @@
 # R.A.L.F. — Analyse des simulations à trois repères
 
+La simulation actuelle place trois bandes sombres à 185, 165 et 145 cm. Le contrôleur ne reçoit que le signal du capteur optique. Les campagnes ci-dessous restent l’historique des versions précédentes.
+
 ## Modèle de simulation et limites
 
 `simulation.py` charge la classe `Intelligence` et exécute les seeds en série. Sans `--settings`, il part de 255 cm et remplace les cibles du TOML par 185, 165 et 140 cm. Avec `--settings`, il conserve les cibles du fichier indiqué. Le modèle simule un ruban sombre à chacun des deux premiers repères et un troisième ruban clair par défaut (`bright`, `dark` ou `none`). La demi-largeur verticale par ruban est de 0,6 cm par défaut. Sur le parcours physique, chacun des trois repères, y compris celui d’arrêt, mesure 6 cm le long du câble. Le robot rencontre 3 cm de blanc, puis 3 cm de noir. Le modèle par défaut utilise un seul ruban par repère et ne représente donc pas cette succession.
