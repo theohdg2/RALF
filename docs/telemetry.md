@@ -32,7 +32,7 @@ Connecter le téléphone ou l’ordinateur au réseau **RALF**, rester connecté
 
 ## Mesures, commandes et réglages
 
-Le tableau affiche la luminosité, la phase et l’état de la trappe. Le compte à rebours est visible en DEV et en PROD. Le bouton physique lance une mission après un appui bref relâché. Un appui long au repos bascule le mode.
+Le tableau affiche la luminosité, la phase et l’état de la trappe. Le compte à rebours entre repères est visible en DEV et en PROD. Après un appui bref relâché, le bouton physique déclenche un bip, puis le robot attend trois secondes avant de démarrer. Un appui long au repos bascule le mode. L’arrêt d’urgence reçu par UART annule aussi le départ pendant ces trois secondes.
 
 Le champ d’ouverture des paramètres de mission accepte de 0 à 90°. L’ouverture livrée de 37,5° correspond à 127,5° absolus dans les exports TOML. Sous le bouton d’ouverture, le site affiche la valeur confirmée par le Pico. Le bouton utilise cette consigne et le curseur commande immédiatement l’angle manuel.
 

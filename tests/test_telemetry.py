@@ -114,6 +114,49 @@ class TelemetryTests(unittest.TestCase):
         self.assertEqual(commands, [(0, 67), (0.5, 0)])
         self.assertFalse(self.telemetry._motor_test_active)
 
+    def test_emergency_stop_cancels_the_physical_start_delay(self):
+        class RearmingReached(Exception):
+            pass
+
+        clock = FakeClock()
+        with patch.dict(sys.modules):
+            engine, log, _, _, engine_module = load_module([])
+            utils = sys.modules["utils"]
+            utils.get_brightness = lambda: 8
+            utils.initialized_leds_state = lambda: None
+            utils.waiting_leds_state = lambda: None
+            utils.is_button_pressed = lambda _: 0.02 <= clock.t < 0.08
+            sys.modules["settings"] = types.SimpleNamespace(
+                start_button=object(), brightness_sensor=engine.brightness_sensor,
+                DEVELOPMENT_MODE_HOLD_S=2, telemetry_pins=lambda: (None, None))
+            sys.modules["intelligence"] = engine_module
+            sys.modules["telemetry"] = self.telemetry
+            loop = runpy.run_path(str(BASE / "code.py"))["loop"]
+
+        poll = self.telemetry.poll
+        stop_sent = False
+
+        def poll_with_stop():
+            nonlocal stop_sent
+            if clock.t >= 0.5 and not stop_sent:
+                self.assertTrue(self.telemetry.mission_active)
+                self.uart.queue(self.command("stop", "during-delay"))
+                stop_sent = True
+            poll()
+
+        def rearming(_):
+            raise RearmingReached
+
+        loop.__globals__.update(Intelligence=lambda *_: engine, time=clock,
+                                  wait_for_error_reset=rearming)
+        with patch.object(self.telemetry, "poll", poll_with_stop), self.assertRaises(RearmingReached):
+            loop()
+        self.assertIn(("music", ["beep"]), log)
+        self.assertFalse(any(kind == "motor" for kind, _ in log))
+        self.assertLess(clock.t, 3)
+        self.assertTrue(self.telemetry.emergency_latched)
+        self.assertFalse(self.telemetry.mission_active)
+
     def test_config_export_preserves_pico_settings_and_uses_applied_values(self):
         source = (BASE / "settings.toml").read_bytes()
         original = tomllib.loads(source.decode("utf-8"))

@@ -67,7 +67,7 @@ class ErrorResetTests(unittest.TestCase):
         gestures = iter((True, False, False, True, False))
         scope = loop.__globals__
         scope["AvailableMusics"] = types.SimpleNamespace(
-            BT_CONNECTED=["connected"], BT_DISCONNECTED=["disconnected"])
+            BT_CONNECTED=["connected"], BT_DISCONNECTED=["disconnected"], MISSION_START_BEEP=["beep"])
         scope["play_music"] = lambda tune: calls.append(("music", tune))
         scope["Intelligence"] = lambda *_: engine
         scope["show_ready_state"] = lambda mode: calls.append(("ready", mode))
@@ -81,10 +81,10 @@ class ErrorResetTests(unittest.TestCase):
             loop()
         self.assertEqual(calls, [
             ("ready", False), ("ready", True), ("music", ["connected"]),
-            ("mission", True), ("ready", True),
-            ("mission", True), ("ready", True),
+            ("music", ["beep"]), ("mission", True), ("ready", True),
+            ("music", ["beep"]), ("mission", True), ("ready", True),
             ("ready", False), ("music", ["disconnected"]),
-            ("mission", False), ("ready", False),
+            ("music", ["beep"]), ("mission", False), ("ready", False),
         ])
 
     def test_physical_press_starts_real_optical_controller_without_ultrasound(self):
@@ -100,7 +100,7 @@ class ErrorResetTests(unittest.TestCase):
             button = object()
 
             def pressed(_):
-                if clock.t > 2.4:
+                if clock.t > 5.7:
                     raise EndOfTest
                 return 0.02 <= clock.t < 0.08
 
@@ -111,9 +111,26 @@ class ErrorResetTests(unittest.TestCase):
             sys.modules["intelligence"] = engine_module
             loop = runpy.run_path(str(BASE / "code.py"))["loop"]
 
+        beep_finished_at = []
+        motor_started_at = []
+        forward = engine_module.forward
+
+        def play_beep(tune):
+            self.assertEqual(tune, ["beep"])
+            clock.sleep(0.125)
+            beep_finished_at.append(clock.t)
+
+        def record_forward(power):
+            motor_started_at.append(clock.t)
+            forward(power)
+
+        engine_module.forward = record_forward
+        loop.__globals__["play_music"] = play_beep
         loop.__globals__["Intelligence"] = lambda *_: engine
         loop.__globals__["time"] = clock
         with self.assertRaises(EndOfTest):
             loop()
         self.assertEqual([value for kind, value in log if kind == "motor"], [70, 70, 70])
         self.assertIn(("trap", 127.5), log)
+        self.assertEqual(len(beep_finished_at), 1)
+        self.assertAlmostEqual(motor_started_at[0] - beep_finished_at[0], 3)

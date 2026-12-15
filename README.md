@@ -10,7 +10,7 @@ Le premier repère sombre ouvre la trappe, le deuxième la referme et le troisi�
 
 Le délai commence après le mouvement de la trappe et l’application de la puissance suivante. Pendant le délai, les capteurs continuent à être lus et les arrêts de sécurité gardent la priorité.
 
-Un appui bref relâché lance une mission. Un appui maintenu au moins deux secondes au repos bascule entre PROD et DEV. Le formulaire règle les prochaines missions et exporte les configurations Classic et Télémétrie. Le compte à rebours reste visible en PROD et en DEV.
+Après un appui bref relâché, le robot émet un bip et attend trois secondes avant de démarrer. Un appui maintenu au moins deux secondes au repos bascule entre PROD et DEV. Le formulaire règle les prochaines missions et exporte les configurations Classic et Télémétrie. Le compte à rebours entre repères reste visible en PROD et en DEV.
 
 L’ESP32 archive les mesures optiques et les actions, y compris en PROD. Voir [le câblage et les commandes](docs/telemetry.md).
 

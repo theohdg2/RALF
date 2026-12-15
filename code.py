@@ -65,6 +65,21 @@ def poll_remote_stop():
     return telemetry.emergency_latched
 
 
+def wait_for_physical_start(uart_ready):
+    play_music(AvailableMusics.MISSION_START_BEEP)
+    if not uart_ready:
+        time.sleep(3)
+        return True
+
+    deadline = time.monotonic() + 3
+    while not poll_remote_stop():
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return True
+        time.sleep(min(remaining, 0.02))
+    return False
+
+
 def handle_start_action(engine, development_mode=False, uart_ready=False):
     def report(phase, brightness, threshold, margin, confirmations, required, remaining):
         if development_mode:
@@ -229,8 +244,10 @@ def loop():
                 rearming = False
                 continue
 
+        physical_press = False
         physical_long_press = False
         if not start_requested and is_button_pressed(settings.start_button):
+            physical_press = True
             cancel_motor_test()
             physical_long_press = is_long_start_press(
                 settings.DEVELOPMENT_MODE_HOLD_S, poll_remote_stop if uart_ready else None)
@@ -266,6 +283,11 @@ def loop():
 
         start_requested = False
         try:
+            if physical_press:
+                if uart_ready:
+                    telemetry.set_mission_active(True)
+                if not wait_for_physical_start(uart_ready):
+                    continue
             if manual_angle != 90:
                 telemetry.set_mission_active(True)
                 if not set_trapdoor_position(90, should_stop=poll_remote_stop):
