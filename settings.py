@@ -7,9 +7,9 @@ from servo import Servo
 from wumons_i2c.dfr_urm09 import DFRobot_URM09
 
 # Hauteurs en cm : premier scotch noir, second scotch noir, repère final.
-START_PROPAGATION_HEIGHT = supervisor.get_setting("START_PROPAGATION_HEIGHT", 20)
-END_PROPAGATION_HEIGHT = supervisor.get_setting("END_PROPAGATION_HEIGHT", 10)
-STOP_PROPAGATION_HEIGHT = supervisor.get_setting("STOP_PROPAGATION_HEIGHT", 5)
+START_PROPAGATION_HEIGHT = supervisor.get_setting("START_PROPAGATION_HEIGHT", 185)
+END_PROPAGATION_HEIGHT = supervisor.get_setting("END_PROPAGATION_HEIGHT", 165)
+STOP_PROPAGATION_HEIGHT = supervisor.get_setting("STOP_PROPAGATION_HEIGHT", 145)
 SENSOR_BELOW_CABLE_CM = supervisor.get_setting("SENSOR_BELOW_CABLE_CM", 0)
 SECURITY_LEEWAY = supervisor.get_setting("SECURITY_LEEWAY", 1)
 
@@ -20,7 +20,8 @@ MOTOR_POWER_BEFORE_RELEASE = supervisor.get_setting("MOTOR_POWER_BEFORE_RELEASE"
 MOTOR_POWER_DURING_RELEASE = supervisor.get_setting("MOTOR_POWER_DURING_RELEASE", 100)
 MOTOR_POWER_AFTER_RELEASE = supervisor.get_setting("MOTOR_POWER_AFTER_RELEASE", 100)
 
-TAPE_ORDER = supervisor.get_setting("TAPE_ORDER", "black_white")
+TAPE_ORDER = supervisor.get_setting("TAPE_ORDER", "white_only")
+BRIGHTNESS_WHITE_MAX_PERCENT = supervisor.get_setting("BRIGHTNESS_WHITE_MAX_PERCENT", 15)
 BRIGHTNESS_RISE_DETECTION = supervisor.get_setting("BRIGHTNESS_RISE_DETECTION", 20)
 BRIGHTNESS_DROP_DETECTION = supervisor.get_setting("BRIGHTNESS_DROP_DETECTION", 30)
 STOP_BRIGHTNESS_CHANGE_PERCENT = supervisor.get_setting("STOP_BRIGHTNESS_CHANGE_PERCENT", 20)

@@ -24,8 +24,11 @@
 #include "eduroam_config.example.h"
 #endif
 #else
+#include "config_transfer.h"
+#include "mission_archive.h"
 #include <Preferences.h>
 #include <WebServer.h>
+#include <esp_timer.h>
 #if __has_include("ap_config.h")
 #include "ap_config.h"
 #else
@@ -363,13 +366,17 @@ String bootId, latest = "null", appliedMode = "inconnu";
 String missionSettings = "null", commandSettings, lastTransition = "null";
 bool hasRobotMessage = false, active = false, emergency = false;
 bool picoOnline = false;
+bool comparisonAvailable = false;
+bool motorTestAvailable = false;
 uint32_t uartBytes = 0, uartFrames = 0, uartJsonErrors = 0, uartOverflows = 0;
 char line[1536];
 size_t used = 0;
 bool overflow = false;
 String commandId, commandAction, commandMode, commandStatus = "aucune", commandDetail;
+String commandComparison;
 uint32_t commandSent = 0, lastTry = 0;
 int attempts = 0, commandAngle = 0, appliedAngle = -1;
+int commandMotorPower = 0;
 bool waiting = false;
 
 constexpr size_t MISSION_CAPACITY = 2048;
@@ -386,6 +393,39 @@ uint32_t missionStart = 0, missionNumber = 0;
 bool recording = false;
 String recordedSettings, missionResult, missionMode;
 String startRefusal = "null";
+String missionComparison, recordedComparison = "null", lastComparison = "null";
+float comparisonObserved = NAN;
+uint32_t comparisonObservedAt = 0;
+
+#ifndef RALF_USE_RELAY
+MissionArchive missionArchive;
+ConfigTransfer configTransfer;
+uint32_t configRequestNumber = 0;
+uint64_t clockEpochMs = 0, clockSampleMs = 0, missionStartedMs = 0, missionStartedEpochMs = 0;
+size_t archiveRow = 0;
+void serviceMissionArchive();
+void saveMission();
+
+uint64_t monotonicMs() { return esp_timer_get_time() / 1000; }
+
+bool setMissionClock(const String &rawEpoch) {
+  if (rawEpoch.length() != 13) return false;
+  for (size_t index = 0; index < rawEpoch.length(); ++index) {
+    if (rawEpoch[index] < '0' || rawEpoch[index] > '9') return false;
+  }
+  const uint64_t epoch = strtoull(rawEpoch.c_str(), nullptr, 10);
+  if (epoch < 1577836800000ULL || epoch >= 4102444800000ULL) return false;
+  clockEpochMs = epoch;
+  clockSampleMs = monotonicMs();
+  return true;
+}
+
+uint64_t missionEpochAt(uint64_t uptime) {
+  if (!clockEpochMs) return 0;
+  const int64_t epoch = int64_t(clockEpochMs) + int64_t(uptime) - int64_t(clockSampleMs);
+  return epoch > 0 ? uint64_t(epoch) : 0;
+}
+#endif
 
 uint8_t missionPhase(const char *phase) {
   if (!strcmp(phase, "arming")) return 0;
@@ -399,6 +439,15 @@ void recordMission(JsonDocument &doc, const char *type) {
   if (!strcmp(type, "mission")) {
     const char *event = doc["event"] | "";
     if (!strcmp(event, "start")) {
+#ifndef RALF_USE_RELAY
+      // Un départ physique immédiat ne doit pas écraser le tampon d'une mission terminée.
+      while (missionArchive.saving()) {
+        serviceMissionArchive();
+        yield();
+      }
+      missionStartedMs = monotonicMs();
+      missionStartedEpochMs = missionEpochAt(missionStartedMs);
+#endif
       startRefusal = "null";
       missionCount = missionDropped = 0;
       missionStart = millis();
@@ -406,6 +455,9 @@ void recordMission(JsonDocument &doc, const char *type) {
       recordedSettings = "";
       serializeJson(doc["settings"], recordedSettings);
       missionMode = doc["mode"] | "";
+      missionComparison = doc["comparison"] | "";
+      recordedComparison = "null";
+      comparisonObserved = NAN;
       missionResult = "en_cours";
       recording = true;
       active = true;
@@ -415,19 +467,32 @@ void recordMission(JsonDocument &doc, const char *type) {
       active = false;
     } else if (recording && !strcmp(event, "end")) {
       missionResult = doc["result"] | "interrupted";
+      if (doc["comparison"].is<JsonObject>()) {
+        recordedComparison = "";
+        serializeJson(doc["comparison"], recordedComparison);
+        lastComparison = recordedComparison;
+      }
       recording = false;
       active = false;
+#ifndef RALF_USE_RELAY
+      saveMission();
+#endif
     }
     return;
   }
   if (!recording) return;
   bool transition = !strcmp(type, "transition");
   if (!transition && strcmp(type, "telemetry") && strcmp(type, "mission_sample")) return;
+  JsonObject d = doc["diagnostics"].as<JsonObject>();
+  if (!transition && missionComparison.length()) {
+    comparisonObserved = missionComparison == "distance" ? (doc["luminosite_pct"] | NAN)
+                         : (d["median_cm"] | (doc["distance_cm"] | NAN));
+    comparisonObservedAt = millis();
+  }
   if (missionCount == MISSION_CAPACITY) {
     missionDropped++;
     return;
   }
-  JsonObject d = doc["diagnostics"].as<JsonObject>();
   uint8_t kind = 0;
   if (transition) {
     const char *source = doc["source"] | "";
@@ -455,18 +520,24 @@ void addEntry(const String &raw) {
   head = (head + 1) % LIMIT;
   if (count < LIMIT) count++;
 }
+void sendRobotJson(const JsonDocument &doc) {
+  String packet;
+  serializeJson(doc, packet);
+  packet += "\r\n";
+  robotUART.write(reinterpret_cast<const uint8_t *>(packet.c_str()), packet.length());
+}
+
 void transmitCommand() {
   JsonDocument doc;
   doc["type"] = "command";
   doc["id"] = commandId;
   doc["action"] = commandAction;
   if (commandAction == "mode") doc["mode"] = commandMode;
+  if (commandAction == "start" && commandComparison.length()) doc["comparison"] = commandComparison;
   if (commandAction == "trapdoor" && commandAngle) doc["angle"] = commandAngle;
+  if (commandAction == "motor_test") doc["power"] = commandMotorPower;
   if (commandAction == "mission_settings") doc["settings"] = serialized(commandSettings);
-  String packet;
-  serializeJson(doc, packet);
-  packet += "\r\n";
-  robotUART.write(reinterpret_cast<const uint8_t *>(packet.c_str()), packet.length());
+  sendRobotJson(doc);
   lastTry = millis();
   attempts++;
 }
@@ -484,6 +555,9 @@ void receiveData() {
           ++uartJsonErrors;
         } else {
           const char *type = doc["type"] | "";
+#ifndef RALF_USE_RELAY
+          if (!strcmp(type, "config_export")) configTransfer.receive(doc);
+#endif
           const bool telemetry = !strcmp(type, "telemetry");
           const bool status = !strcmp(type, "status");
           const bool ack = !strcmp(type, "ack");
@@ -506,6 +580,10 @@ void receiveData() {
           if (status && doc["mission_settings"].is<JsonObject>()) {
             missionSettings = "";
             serializeJson(doc["mission_settings"], missionSettings);
+          }
+          if (status) {
+            comparisonAvailable = doc["comparison_available"] | false;
+            motorTestAvailable = doc["motor_test_available"] | false;
           }
           if (telemetry || ack || transition) {
             String clean;
@@ -542,37 +620,146 @@ void sendError(int status, const char *detail) {
   String body; serializeJson(doc, body);
   server.send(status, "application/json", body);
 }
+constexpr char MissionColumns[] =
+    "temps_ms\ttype\tphase\thauteur_cable_cm\tluminosite_pct\tmediane_cm\tseuil_cm\tdelta_cm\t"
+    "ref_pct\tseuil_optique\tmarge_optique\tfenetre_min_cm\tfenetre_max_cm\tconfirmations\trequises\n";
+
+String missionMetadata() {
+  String metadata = "# resultat: " + missionResult + "\n# mode: " + missionMode +
+         "\n# lignes non conservees: " + String(missionDropped) +
+         "\n# parametres JSON: " + recordedSettings + "\n";
+  if (recordedComparison != "null") metadata += "# comparaison JSON: " + recordedComparison + "\n";
+  return metadata;
+}
+
+void appendMissionRow(String &chunk, const MissionRecord &record) {
+  const char *phases[] = {"arming", "before_release", "during_release", "after_release", "inconnue"};
+  const char *kinds[] = {"mesure", "ultrasons", "luminosite", "deux capteurs", "fin armement",
+                         "secours ultrasons : validation optique absente"};
+  char row[256];
+  snprintf(row, sizeof(row), "%lu\t%s\t%s\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%u\t%u\n",
+           static_cast<unsigned long>(record.ms), kinds[record.kind], phases[min(record.phase, uint8_t(4))],
+           record.height, record.brightness, record.median, record.distanceThreshold, record.distanceDelta,
+           record.lightReference, record.lightThreshold, record.lightMargin, record.windowLow, record.windowHigh,
+           record.confirmations, record.required);
+  chunk += row;
+}
+
+#ifndef RALF_USE_RELAY
+void saveMission() {
+  const uint64_t started = missionStartedEpochMs ? missionStartedEpochMs : missionEpochAt(missionStartedMs);
+  if (!missionArchive.start(started)) return;
+  archiveRow = 0;
+  if (missionArchive.write(missionMetadata())) missionArchive.write(MissionColumns);
+}
+
+void serviceMissionArchive() {
+  if (!missionArchive.saving()) return;
+  String chunk;
+  chunk.reserve(1600);
+  while (archiveRow < missionCount && chunk.length() < 1200) {
+    appendMissionRow(chunk, missionRecords[archiveRow++]);
+  }
+  if (chunk.length() && !missionArchive.write(chunk)) return;
+  if (archiveRow == missionCount) missionArchive.finish();
+}
+
+void missionClockRequest() {
+  if (server.header("X-RALF-Token") != bootId) {
+    sendError(403, "Session invalide");
+    return;
+  }
+  if (!setMissionClock(server.arg("epoch_ms"))) {
+    sendError(400, "Horloge du navigateur invalide");
+    return;
+  }
+  server.send(200, "application/json", "{}");
+}
+
+void configExportRequest() {
+  if (server.header("X-RALF-Token") != bootId) {
+    sendError(403, "Session invalide");
+    return;
+  }
+  if (!picoOnline || active || recording || waiting || emergency || configTransfer.pending()) {
+    sendError(409, "Export disponible lorsque le Pico est au repos et sans commande en attente");
+    return;
+  }
+  const String profile = server.arg("profile");
+  if (profile != "telemetry" && profile != "classic") {
+    sendError(400, "Profil de configuration inconnu");
+    return;
+  }
+  const String id = bootId + "-config-" + String(++configRequestNumber);
+  if (!configTransfer.start(id)) {
+    sendError(503, "Memoire insuffisante pour exporter la configuration");
+    return;
+  }
+  JsonDocument request;
+  request["type"] = "config_request";
+  request["id"] = id;
+  request["profile"] = profile;
+  sendRobotJson(request);
+  JsonDocument response;
+  response["id"] = id;
+  String body;
+  serializeJson(response, body);
+  server.send(202, "application/json", body);
+}
+
+void downloadConfiguration() {
+  if (server.header("X-RALF-Token") != bootId) {
+    sendError(403, "Session invalide");
+    return;
+  }
+  if (!configTransfer.ready(server.arg("id"))) {
+    sendError(404, "Export de configuration indisponible");
+    return;
+  }
+  server.sendHeader("Cache-Control", "no-store");
+  server.sendHeader("Content-Disposition", "attachment; filename=settings.toml");
+  server.send(200, "application/toml; charset=utf-8", configTransfer.content());
+}
+#endif
+
 void downloadMission() {
-  if (!missionNumber || active || recording) {
-    sendError(409, "Aucune mission terminee disponible"); return;
+  if (active || recording) {
+    sendError(409, "Telechargement indisponible pendant une mission");
+    return;
+  }
+#ifndef RALF_USE_RELAY
+  if (server.hasArg("file")) {
+    const String name = server.arg("file");
+    File file = missionArchive.openDownload(name);
+    if (!file) {
+      sendError(404, "Archive de mission introuvable");
+      return;
+    }
+    server.sendHeader("Cache-Control", "no-store");
+    server.sendHeader("Content-Disposition", "attachment; filename=" + name);
+    localHttp.streamFile(file, "text/tab-separated-values; charset=utf-8");
+    return;
+  }
+#endif
+  if (!missionNumber) {
+    sendError(409, "Aucune mission terminee disponible");
+    return;
   }
   server.sendHeader("Content-Disposition", "attachment; filename=RALF-" + bootId +
                     "-mission-" + String(missionNumber) + ".tsv");
   server.send(200, "text/tab-separated-values; charset=utf-8", "");
-  server.sendContent("# resultat: " + missionResult + "\n# mode: " + missionMode +
-                     "\n# lignes non conservees: " + String(missionDropped) +
-                     "\n# parametres JSON: " + recordedSettings + "\n");
-  server.sendContent("temps_ms\ttype\tphase\thauteur_cable_cm\tluminosite_pct\tmediane_cm\tseuil_cm\tdelta_cm\tref_pct\tseuil_optique\tmarge_optique\tfenetre_min_cm\tfenetre_max_cm\tconfirmations\trequises\n");
-  const char *phases[] = {"arming", "before_release", "during_release", "after_release", "inconnue"};
-  const char *kinds[] = {"mesure", "ultrasons", "luminosite", "deux capteurs", "fin armement", "secours ultrasons : validation optique absente"};
+  server.sendContent(missionMetadata());
+  server.sendContent(MissionColumns);
   String chunk;
   chunk.reserve(1600);
-  for (size_t i = 0; i < missionCount; ++i) {
-    const MissionRecord &r = missionRecords[i];
-    char row[256];
-    snprintf(row, sizeof(row), "%lu\t%s\t%s\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%u\t%u\n",
-             static_cast<unsigned long>(r.ms), kinds[r.kind], phases[min(r.phase, uint8_t(4))],
-             r.height, r.brightness, r.median, r.distanceThreshold, r.distanceDelta,
-             r.lightReference, r.lightThreshold, r.lightMargin, r.windowLow, r.windowHigh,
-             r.confirmations, r.required);
-    chunk += row;
+  for (size_t index = 0; index < missionCount; ++index) {
+    appendMissionRow(chunk, missionRecords[index]);
     if (chunk.length() >= 1200) {
       server.sendContent(chunk);
       chunk = "";
     }
   }
   if (chunk.length()) server.sendContent(chunk);
-  server.sendContent("");
 }
 
 void actionRequest() {
@@ -581,11 +768,51 @@ void actionRequest() {
   }
   String action = server.arg("action");
   String mode = server.arg("mode");
-  if (action != "start" && action != "stop" && action != "mode" && action != "trapdoor" && action != "mission_settings") {
+  const String comparison = server.arg("comparison");
+  if (action != "start" && action != "stop" && action != "mode" && action != "trapdoor" &&
+      action != "mission_settings" && action != "motor_test") {
     sendError(400, "Action inconnue"); return;
   }
   if (action == "mode" && mode != "prod" && mode != "dev") {
     sendError(400, "Mode invalide"); return;
+  }
+  if (comparison.length()) {
+    if (action != "start" || (comparison != "distance" && comparison != "light")) {
+      sendError(400, "Capteur pilote de comparaison invalide");
+      return;
+    }
+    if (!picoOnline || !comparisonAvailable) {
+      sendError(409, "Mode comparaison indisponible sur le Pico");
+      return;
+    }
+  }
+  int motorPower = 0;
+  if (action == "motor_test") {
+#ifdef RALF_USE_RELAY
+    sendError(403, "Le test moteur est disponible en Wi-Fi local");
+    return;
+#else
+    if (!picoOnline || !motorTestAvailable) {
+      sendError(409, "Test moteur indisponible sur le Pico");
+      return;
+    }
+    const String rawPower = server.arg("power");
+    if (!rawPower.length() || rawPower.length() > 3) {
+      sendError(400, "Puissance PWM entiere attendue entre 0 et 100");
+      return;
+    }
+    for (size_t index = 0; index < rawPower.length(); ++index) {
+      if (rawPower[index] < '0' || rawPower[index] > '9') {
+        sendError(400, "Puissance PWM entiere attendue entre 0 et 100");
+        return;
+      }
+    }
+    motorPower = rawPower.toInt();
+    if (motorPower > 100) {
+      sendError(400, "Puissance PWM entiere attendue entre 0 et 100");
+      return;
+    }
+#endif
   }
   String requestedSettings;
   if (action == "mission_settings") {
@@ -616,10 +843,18 @@ void actionRequest() {
     }
   }
   if (action != "stop") {
+#ifndef RALF_USE_RELAY
+    if (configTransfer.pending()) {
+      sendError(409, "Export de configuration en cours");
+      return;
+    }
+#endif
     if (!picoOnline) {
       sendError(409, "Aucun message recent du Pico"); return;
     }
-    if (waiting || active || emergency) {
+    const bool cancelsMotorTest = action == "motor_test" && motorPower == 0 &&
+                                  commandAction == "motor_test";
+    if ((waiting && !cancelsMotorTest) || active || emergency) {
       sendError(409, "Action refusee dans l'etat actuel du robot"); return;
     }
     if (appliedMode != "dev" && appliedMode != "prod") {
@@ -629,7 +864,14 @@ void actionRequest() {
   // Un stop remplace immediatement toute commande en attente.
   commandId = bootId + "-" + String(++commandNumber);
   commandAction = action; commandMode = mode; commandAngle = angle;
-  if (action == "start") startRefusal = "null";
+  commandMotorPower = motorPower;
+  commandComparison = comparison;
+  if (action == "start") {
+    startRefusal = "null";
+#ifndef RALF_USE_RELAY
+    setMissionClock(server.arg("epoch_ms"));
+#endif
+  }
   commandSettings = requestedSettings;
   appliedAngle = -1;
   commandStatus = "envoyee";
@@ -647,7 +889,8 @@ void retryCommand() {
   if (millis() - commandSent >= 2500) {
     waiting = false; commandStatus = "non_confirmee";
     commandDetail = "Aucune confirmation du Pico, execution inconnue";
-  } else if (millis() - lastTry >= 300 && attempts < 8) {
+  } else if (!(commandAction == "motor_test" && commandMotorPower > 0) &&
+             millis() - lastTry >= 300 && attempts < 8) {
     transmitCommand(); // Meme identifiant : le Pico ne rejoue pas l'action.
   }
 }
@@ -677,8 +920,22 @@ void dataRequest() {
   doc["mission_settings"] = serialized(missionSettings);
   doc["last_transition"] = serialized(lastTransition);
   doc["mission_recording"] = recording;
+  doc["comparison_available"] = picoOnline && comparisonAvailable;
+  doc["comparison_driver"] = recording ? missionComparison : "";
+  if (recording && missionComparison.length() && millis() - comparisonObservedAt <= LiveMeasurementTimeoutMs &&
+      !isnan(comparisonObserved)) {
+    doc["comparison_observed"] = comparisonObserved;
+  } else {
+    doc["comparison_observed"] = nullptr;
+  }
+  doc["last_comparison"] = serialized(lastComparison);
   doc["start_refusal"] = serialized(startRefusal);
   doc["mission_download"] = missionNumber > 0 && !recording && !active;
+#ifndef RALF_USE_RELAY
+  missionArchive.status(doc["mission_archive"].to<JsonObject>());
+  configTransfer.status(doc["config_export"].to<JsonObject>());
+  doc["motor_test_available"] = picoOnline && motorTestAvailable;
+#endif
   JsonObject cmd = doc["command"].to<JsonObject>();
   cmd["id"] = commandId; cmd["action"] = commandAction;
   cmd["status"] = commandStatus; cmd["detail"] = commandDetail;
@@ -785,9 +1042,15 @@ void setup() {
   }));
   localHttp.on("/data", HTTP_GET, serve(dataRequest));
   localHttp.on("/mission.tsv", HTTP_GET, serve(downloadMission));
+  localHttp.on("/mission-clock", HTTP_POST, serve(missionClockRequest));
+  localHttp.on("/config-export", HTTP_POST, serve(configExportRequest));
+  localHttp.on("/settings.toml", HTTP_GET, serve(downloadConfiguration));
   localHttp.on("/action", HTTP_POST, serve(actionRequest));
   localHttp.on("/clear", HTTP_POST, serve(clearRequest));
   localHttp.onNotFound([]() { sendError(404, "Route inconnue"); });
+  missionArchive.begin();
+  connectionLog(missionArchive.available() ? "[Missions] Stockage LittleFS monte."
+                                           : "[Missions] Stockage LittleFS indisponible.");
   localHttp.begin();
   firstWifiReady = millis();
   localHttpReady = true;
@@ -858,7 +1121,9 @@ void loop() {
     free(message);
   }
 #else
+  configTransfer.tick(picoOnline && !active && !recording && !emergency);
   if (localHttpReady) localHttp.handleClient();
+  if (!active && !recording) serviceMissionArchive();
   static bool passwordReported = false;
   if (localHttpReady && !passwordReported && Serial && !localWifi::password[0]) {
     // Keep credentials on native USB only, off the Pico UART and Wi-Fi.

@@ -1,6 +1,6 @@
 # R.A.L.F. — Intelligence embarquée à trois repères
 
-Le programme embarqué `intelligence.py`, appelé depuis `code.py`, traite les repères dans l’ordre ouverture, fermeture et arrêt. Sur le câble, les trois repères, y compris celui d’arrêt, mesurent chacun **6 cm dans le sens de la descente**. Le capteur passe sur **3 cm de noir, puis 3 cm de blanc**.
+Le programme embarqué `intelligence.py`, appelé depuis `code.py`, traite les repères dans l’ordre ouverture, fermeture et arrêt. Dans la configuration livrée, un seul passage sur une bande blanche suffit à confirmer chaque repère optique.
 
 ## 1. Séquence de mission
 
@@ -43,6 +43,10 @@ Avec `ARMING_END_OFFSET_CM = 0` par défaut, le robot applique la puissance d’
 
 ## 2. Détection des repères
 
+En comparaison des capteurs, le choix du pilote s’applique aux trois repères pour la mission lancée depuis le tableau de bord. Le Pico enregistre aussi les lectures de l’autre capteur. Si la luminosité pilote, la hauteur est filtrée pour l’observation et les lectures ultrasoniques invalides ne commandent pas la mission. Si la distance pilote, les erreurs de lecture du LDR sont signalées comme des mesures indisponibles. L’arrêt demandé, la limite de durée et les protections du capteur pilote restent actifs.
+
+Pour chaque repère, le Pico conserve l’instant de la décision réelle, le premier seuil du capteur observé et la première confirmation simultanée dans la fenêtre optique. Le secours ultrasonique sous la fenêtre figure séparément. La comparaison suit le parcours réellement effectué, y compris les détections observées après une transition, jusqu’à l’arrêt. Elle ne prédit pas la trajectoire qu’aurait suivie le robot en mode dual. Une détection absente est affichée comme non observée, notamment si l’arrêt a mis fin aux mesures.
+
 Les hauteurs saisies sont celles du câble au-dessus du sol. Le capteur est placé `SENSOR_BELOW_CABLE_CM` plus bas (23 cm dans la configuration livrée). Le Pico ajoute ce décalage à chaque lecture valide avant le filtrage, au repos comme en mission. Par exemple, une lecture de 157 cm devient une hauteur de câble de 180 cm. La console, le tableau de bord et le TSV utilisent cette même référence. Le décalage est réglable depuis l’ESP et les cibles saisies gardent leur valeur.
 
 Avant de commander le moteur, le Pico exige trois mesures ultrasoniques valides et consécutives au-dessus du bord supérieur de la fenêtre du premier repère. Les mesures sont espacées d’au moins 50 ms et respectent le seuil de cohérence entre lectures. Une mesure basse ou invalide remet cette confirmation à zéro. À l’expiration de `START_VALIDATION_TIMEOUT_S`, le départ est refusé sans LED rouge et nécessite une nouvelle demande.
@@ -62,11 +66,15 @@ allowed_change = min(
 
 Le plafond évite une tolérance illimitée après plusieurs erreurs, sans garantir à lui seul une précision absolue. `MAX_MEDIAN_JUMP_CM` devra être confronté au déplacement réel entre lectures.
 
-Pour chaque phase, le robot collecte des lectures lumineuses en amont et fige leur moyenne lorsque la zone de calibration se termine, si `MIN_BRIGHTNESS_SAMPLES` est atteint. La détection optique s’effectue dans la fenêtre `±BRIGHTNESS_DETECTION_WINDOW` autour des deux premières cibles et `±STOP_BRIGHTNESS_DETECTION_WINDOW` autour de la dernière. La calibration du dernier repère cesse au plus tard à l’entrée dans sa fenêtre, à 32 cm avec les réglages actuels. Le secours ultrasonique reste à 30 cm. Avec `TAPE_ORDER` à `black_white` (par défaut) ou `white_black`, le Pico confirme chaque bande dans l’ordre choisi. Les seuils de hausse du blanc et de baisse du noir sont relatifs à la référence du câble. Il faut `BRIGHTNESS_CONFIRM_SAMPLES` lectures consécutives par bande. Une lecture qui ne remplit pas le seuil remet son compteur à zéro. Un rejet ultrasonique ou une sortie de fenêtre efface la séquence. Le mode historique `contrast` conserve le seuil de baisse aux deux premiers repères et le contraste absolu au dernier. Le filtre de distance conserve sa continuité entre les phases.
+Par défaut, `TAPE_ORDER = "white_only"` utilise le seuil absolu `BRIGHTNESS_WHITE_MAX_PERCENT` (15 %). Le Pico confirme le repère après `BRIGHTNESS_CONFIRM_SAMPLES` lectures consécutives au seuil ou en dessous (2 par défaut), dès le premier repère. La détection s’effectue sans référence lumineuse calculée. Après une transition optique, le Pico attend autant de lectures consécutives au seuil augmenté de 5 points ou au-dessus pour réarmer l’optique, soit 20 % avec le réglage livré. Il applique aussi cette attente avant toute phase suivante pilotée par la luminosité seule. Les déclenchements ultrasoniques restent disponibles.
+
+Lorsque les ultrasons participent à la décision, les mesures optiques sont confirmées dans la fenêtre `±BRIGHTNESS_DETECTION_WINDOW` autour des deux premières cibles et `±STOP_BRIGHTNESS_DETECTION_WINDOW` autour de la dernière. La luminosité seule utilise le critère optique sans fenêtre de hauteur. En comparaison, le diagnostic de validation des deux capteurs applique la fenêtre, le seuil et le réarmement du mode blanc seul.
+
+Les modes `black_white`, `white_black` et `contrast` utilisent une référence lumineuse moyenne calculée en amont. Pour une séquence à deux bandes, le seuil noir est le plus grand de 50 % et de la référence augmentée de la hausse configurée. Le seuil clair est le plus grand de 15 % et de la référence diminuée de la baisse configurée. Le Pico confirme chaque bande séparément avec `BRIGHTNESS_CONFIRM_SAMPLES` lectures consécutives. Un rejet ultrasonique ou une sortie de fenêtre efface la séquence. Le mode historique `contrast` utilise une hausse aux deux premiers repères et le contraste absolu au dernier.
 
 Les secours pour l’ouverture et la fermeture se déclenchent à la hauteur cible moins `SECURITY_LEEWAY`. Pour l’arrêt, le secours se déclenche dès que la médiane atteint `STOP_PROPAGATION_HEIGHT`. Le réglage historique `DISTANCE_ONLY` désactive la détection optique du troisième repère quand `STOP_TRIGGER_MODE` est absent.
 
-CircuitPython présente les lectures du convertisseur 12 bits du Pico sur 16 bits. Le programme récupère la valeur brute de 0 à 4095, puis calcule `100 × (4095 − brut) / 4095`. Les valeurs indiquées pour les rubans, environ 100 pour le blanc et 3000 pour le noir, servent de repères. La détection utilise les seuils relatifs à la luminosité du câble.
+CircuitPython fournit une lecture de 0 à 65 535. Au repos et en mission, le signal affiché vaut `get_value() × 100 / 65535`.
 
 La largeur des rubans se mesure le long du câble. La fenêtre optique s’exprime en hauteur ultrasonique. Le nombre de lectures disponibles sur un repère dépend de sa largeur, de la pente, de la vitesse et de la cadence des capteurs.
 
@@ -76,7 +84,7 @@ Lors de chaque transition de mission, le port série indique si le seuil ultraso
 
 | Réglage dans `settings.toml` | Phase | Défaut |
 |---|---|---:|
-| `MOTOR_POWER_BEFORE_RELEASE` | Approche et calibration | 100 % |
+| `MOTOR_POWER_BEFORE_RELEASE` | Approche | 100 % |
 | `MOTOR_POWER_DURING_RELEASE` | Trappe ouverte | 100 % |
 | `MOTOR_POWER_AFTER_RELEASE` | Trappe refermée, encore en mouvement | 100 % |
 
@@ -99,7 +107,7 @@ La trappe se ferme à 90° et s’ouvre à 135° par défaut. Le pilote de la tr
 - Un `finally` arrête le moteur et tente de fermer la trappe, y compris sur exception.
 - Après un arrêt d’urgence, la réinitialisation commence dès qu’un nouvel appui continu atteint le seuil de 2 s. Une pression distincte démarre la mission. Le port série affiche jusqu’à trois couples hauteur brute et luminosité. Pour un saut incohérent, il affiche aussi `100 × (médiane rejetée − dernière médiane valide) / dernière médiane valide`, lorsque la référence est non nulle.
 
-Le TOML livré fixe les cibles provisoires à 80, 50 et 30 cm. En l’absence des clés correspondantes, `settings.py` utilise 20, 10 et 5 cm.
+Le TOML livré fixe les cibles à 185 cm pour l’ouverture, 165 cm pour la fermeture et 145 cm pour l’arrêt. En l’absence des clés correspondantes, `settings.py` utilise ces mêmes hauteurs.
 
 ### Premier essai sur le robot
 
@@ -113,6 +121,6 @@ Depuis la racine du dépôt, avec **Python 3.11 ou supérieur** :
 python -m unittest discover -s tests -v
 ```
 
-Les 47 tests passent, dont la séquence optique, la calibration du servo et la reproductibilité du simulateur.
+Les tests couvrent la détection du blanc seul, les séquences optiques historiques, la calibration du servo et la reproductibilité du simulateur.
 
 Pour l'installation et l'ensemble des paramètres, voir [README.md](../README.md). Les résultats des campagnes à deux et trois repères sont conservés dans [simulations.md](simulations.md).

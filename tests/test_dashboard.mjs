@@ -73,6 +73,7 @@ function dashboard() {
       body: { append() {} },
     },
     Blob,
+    URLSearchParams,
     URL: { createObjectURL(blob) { exported = blob; }, revokeObjectURL() {} },
     setTimeout() {},
   });
@@ -98,12 +99,125 @@ function dashboard() {
   };
 }
 
-test("les commandes suivent le résumé et précèdent les déclenchements", () => {
-  const order = ['class="cards"', 'id="start"', 'id="triggerTitle"', 'id="missionSettingsTitle"'];
+test("les champs optiques suivent le mode choisi", () => {
+  const { el, run } = dashboard();
+  for (const [mode, hidden] of [
+    ["white_only", [false, true, true, true]],
+    ["black_white", [true, false, false, true]],
+    ["white_black", [true, false, false, true]],
+    ["contrast", [true, false, true, false]],
+  ]) {
+    el("tapeOrder").value = mode;
+    run("updateOpticalFields()");
+    assert.deepEqual(
+      ["whiteThresholdLabel", "relativeRiseLabel", "relativeDropLabel", "stopContrastLabel"]
+        .map(id => el(id).hidden),
+      hidden,
+    );
+  }
+});
+
+test("les commandes suivent le résumé et la comparaison précède les paramètres", () => {
+  const order = ['class="cards"', 'id="start"', 'id="triggerTitle"', 'id="comparisonTitle"', 'id="missionSettingsTitle"'];
   for (let i = 1; i < order.length; i++) {
     assert.ok(page.indexOf(order[i - 1]) >= 0);
     assert.ok(page.indexOf(order[i]) > page.indexOf(order[i - 1]));
   }
+  assert.ok(page.indexOf('id="comparisonDriver"') < page.indexOf('id="comparisonSensor"'));
+  assert.ok(page.indexOf('id="comparisonSensor"') < page.indexOf('id="startComparison"'));
+});
+
+test("le capteur pilote est envoyé seulement par le bouton de comparaison", () => {
+  const { el, run } = dashboard();
+  run("connected=true; actualMode='prod'; let starts=[]; post=async (_url,body)=>{starts.push(body.get('comparison')); return {id:'start'};};");
+  el("comparisonDriver").value = "light";
+  run("buttons();");
+  assert.ok(el("startComparison").disabled);
+  el("startComparison").onclick();
+  assert.equal(run("starts.length"), 0);
+
+  run("comparisonAvailable=true; buttons();");
+  el("comparisonDriver").onchange();
+  assert.equal(el("comparisonSensor").textContent, "Ultrasons");
+  el("startComparison").onclick();
+  el("start").onclick();
+  assert.equal(run("JSON.stringify(starts)"), '["light",null]');
+});
+
+test("le curseur moteur envoie une impulsion seulement après validation et accepte zéro", async () => {
+  const { el, run } = dashboard();
+  run("connected=true; actualMode='prod'; let powers=[]; post=async (_url,body)=>{powers.push(body.get('power')); return {id:'test'};};");
+  const slider = el("motorPower");
+  slider.value = "60";
+  run("buttons();");
+  assert.ok(slider.disabled);
+  slider.onchange();
+  assert.equal(run("powers.length"), 0);
+
+  run("motorTestAvailable=true; buttons();");
+  slider.oninput();
+  assert.equal(el("motorPowerValue").textContent, "60 %");
+  assert.equal(run("powers.length"), 0);
+  slider.onchange();
+  slider.value = "0";
+  slider.onchange();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(run("JSON.stringify(powers)"), '["60","0"]');
+});
+
+test("le récapitulatif distingue un retard, une avance et une détection manquante", () => {
+  const { el, run } = dashboard();
+  run("updateComparison({comparison_available:true,comparison_driver:'light',comparison_observed:28.5});");
+  assert.equal(el("comparisonSensor").textContent, "Ultrasons");
+  assert.equal(el("comparisonValue").textContent, "28.50 cm");
+  assert.ok(el("comparisonResult").hidden);
+
+  const markers = [
+    { marker: 1, action_ms: 420, observed_ms: 720, dual_ms: null, dual_at_action: false },
+    { marker: 2, action_ms: 820, observed_ms: 810, dual_ms: 820, dual_at_action: true },
+    { marker: 3, action_ms: 1200, observed_ms: null, dual_ms: null, dual_at_action: false,
+      dual_fallback_ms: 1215 },
+  ];
+  run(`updateComparison(${JSON.stringify({ comparison_available: true, last_comparison: { driver: "light", markers } })});`);
+  assert.equal(el("comparisonResult").hidden, false);
+  const rows = el("comparisonRows").children.map(row => row.children.map(cell => cell.textContent));
+  assert.deepEqual(rows, [
+    ["Ouverture", "420 ms", "720 ms", "+300 ms · observé plus tard", "Non à l’action"],
+    ["Fermeture", "820 ms", "810 ms", "-10 ms · quasi simultané", "Oui à l’action · première à 820 ms"],
+    ["Arrêt", "1200 ms", "Non détectée", "—", "Non à l’action · secours ultrasons à 1215 ms"],
+  ]);
+  assert.equal(run("comparisonDelta(250)"), "+250 ms · quasi simultané");
+  assert.equal(run("comparisonDelta(-250)"), "-250 ms · quasi simultané");
+  assert.equal(run("comparisonDelta(-251)"), "-251 ms · observé plus tôt");
+  markers[2].dual_at_action = null;
+  run(`updateComparison(${JSON.stringify({ comparison_available: true, last_comparison: { driver: "light", markers } })});`);
+  assert.match(el("comparisonRows").children[2].children[4].textContent, /^Indéterminé à l’action/);
+});
+
+test("les téléchargements de mission suivent l’ordre fourni par l’ESP32", () => {
+  const { el, run } = dashboard();
+  const files = [
+    "RALF-sans-date-0000000006.tsv",
+    "RALF-2026-12-14T09-00-00.000Z-0000000005.tsv",
+    "RALF-2026-12-14T11-00-00.000Z-0000000004.tsv",
+  ];
+  run(`updateMissionArchive(${JSON.stringify({ available: false, error: "", files })});`);
+  const links = el("missionArchiveFiles").children.map(row => row.children[0]);
+  assert.deepEqual(links.map(link => link.download), files);
+  assert.deepEqual(links.map(link => link.href),
+    files.map(file => "/mission.tsv?file=" + encodeURIComponent(file)));
+  run(`robotActive=true; updateMissionArchive(${JSON.stringify({available:false, files})});`);
+  assert.ok(el("missionArchiveFiles").children.every(row => !row.children[0].href));
+});
+
+test("chaque bouton demande son profil de configuration", async () => {
+  const { el, run } = dashboard();
+  run("let profiles=[]; post=async (_url,body)=>{profiles.push(body.get('profile')); return {id:'export'};};");
+  // Le navigateur fournit URLSearchParams au script embarqué.
+  await el("exportTelemetry").onclick();
+  await el("exportClassic").onclick();
+  assert.equal(run("profiles.join(',')"), "telemetry,classic");
 });
 
 test("le journal conserve les messages reçus et exporte les lignes visibles", async () => {

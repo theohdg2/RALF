@@ -3,11 +3,12 @@ import importlib.util
 import json
 import runpy
 import sys
+import tomllib
 import types
 import unittest
-from unittest.mock import patch
+from unittest.mock import mock_open, patch
 
-from test_intelligence import BASE, load_module
+from test_intelligence import BASE, FakeClock, load_module
 
 
 class FakeUART:
@@ -37,6 +38,140 @@ class TelemetryTests(unittest.TestCase):
 
     def command(self, action, ident, **fields):
         return dict(type="command", action=action, id=ident, **fields)
+
+    def test_motor_test_checks_power_deduplication_and_command_priority(self):
+        requests = []
+        self.telemetry.configure(lambda mode: None, lambda: None, None,
+                                 on_motor_test=requests.append)
+        pulse = self.command("motor_test", "pulse", power=60)
+        self.uart.queue(
+            self.command("motor_test", "negative", power=-1),
+            self.command("motor_test", "too-high", power=101),
+            self.command("motor_test", "fractional", power=2.5),
+            pulse, pulse,
+        )
+        self.telemetry.poll()
+        self.assertEqual(requests, [60])
+        self.assertEqual([frame["ok"] for frame in self.uart.output], [False, False, False, True, True])
+        self.uart.queue(self.command("motor_test", "before-zero", power=80),
+                        self.command("motor_test", "zero", power=0))
+        self.telemetry.poll()
+        self.assertEqual(requests, [60, 0])
+        self.uart.queue(self.command("motor_test", "before-start", power=70),
+                        self.command("start", "mission"))
+        self.telemetry.poll()
+        self.uart.queue(self.command("motor_test", "during", power=50))
+        self.telemetry.poll()
+        self.uart.queue(self.command("motor_test", "before-stop", power=40),
+                        self.command("stop", "emergency"))
+        self.telemetry.poll()
+        self.assertEqual(requests, [60, 0])
+        self.assertTrue(self.telemetry.emergency_latched)
+        self.assertTrue(self.telemetry.send_status())
+        self.assertTrue(self.uart.output[-1]["motor_test_available"])
+
+    def test_motor_test_cuts_locally_after_one_pulse_without_network_traffic(self):
+        clock = FakeClock()
+        commands = []
+        with patch.dict(sys.modules):
+            engine, _, _, _, engine_module = load_module([60])
+            utils = sys.modules["utils"]
+            for name in ("get_brightness", "get_height", "initialize_ultrasonic_sensor",
+                         "initialized_leds_state", "waiting_leds_state", "is_button_pressed"):
+                setattr(utils, name, lambda *_: None)
+            utils.forward = lambda pwm: commands.append((clock.t, pwm))
+            utils.stop = lambda: commands.append((clock.t, 0))
+            sys.modules["settings"] = types.SimpleNamespace(
+                start_button=object(), distance_sensor=None, brightness_sensor=None,
+                telemetry_pins=lambda: (None, None))
+            sys.modules["intelligence"] = engine_module
+            sys.modules["telemetry"] = self.telemetry
+            loop = runpy.run_path(str(BASE / "code.py"))["loop"]
+
+        class ReturnedToIdle(Exception):
+            pass
+
+        def finish_test(*_):
+            raise ReturnedToIdle
+
+        loop.__globals__.update(Intelligence=lambda *_: engine, time=clock, monitor_idle_state=finish_test)
+        self.uart.queue(self.command("motor_test", "pulse", power=67))
+        with self.assertRaises(ReturnedToIdle):
+            loop()
+        self.assertEqual(commands, [(0, 67), (0.5, 0)])
+        self.assertFalse(self.telemetry._motor_test_active)
+
+    def test_comparison_start_is_explicit_and_never_uses_normal_start(self):
+        starts = []
+        self.telemetry.configure(lambda mode: starts.append(("normal", mode)), None, None,
+                                 on_comparison_start=lambda mode, sensor: starts.append((mode, sensor)))
+        self.uart.queue(self.command("start", "invalid", comparison="both"),
+                        self.command("start", "valid", comparison="distance"))
+        self.telemetry.poll()
+        self.assertEqual(starts, [("dev", "distance")])
+        self.assertEqual([ack["ok"] for ack in self.uart.output], [False, True])
+        self.assertTrue(self.telemetry.send_status())
+        self.assertIs(self.uart.output[-1]["comparison_available"], True)
+
+    def test_config_export_preserves_pico_settings_and_uses_applied_values(self):
+        source = (BASE / "settings.toml").read_bytes()
+        original = tomllib.loads(source.decode("utf-8"))
+        self.telemetry.set_mission_settings({
+            "start_propagation_height": 178,
+            "start_height_check": False,
+            "tape_order": "white_only",
+            "brightness_white_max_percent": 12,
+        })
+        self.uart.queue({"type": "config_request", "id": "test-export"})
+        with patch.object(self.telemetry, "open", mock_open(read_data=source), create=True):
+            for _ in range(90):
+                self.telemetry.poll()
+
+        *chunks, end = self.uart.output
+        self.assertEqual(end, {"type": "config_export", "id": "test-export",
+                               "index": len(chunks), "done": True})
+        self.assertEqual([frame["index"] for frame in chunks], list(range(len(chunks))))
+        self.assertTrue(all(frame["id"] == "test-export" for frame in chunks))
+        exported = tomllib.loads("".join(frame["text"] for frame in chunks))
+        expected = dict(original, START_PROPAGATION_HEIGHT=178,
+                        START_HEIGHT_CHECK=0, TAPE_ORDER="white_only",
+                        BRIGHTNESS_WHITE_MAX_PERCENT=12)
+        self.assertEqual(exported, expected)
+        self.assertIs(type(exported["START_HEIGHT_CHECK"]), int)
+
+    def test_config_export_is_refused_during_a_mission(self):
+        self.telemetry.set_mission_settings({"start_propagation_height": 178})
+        self.telemetry.set_mission_active(True)
+        self.uart.queue({"type": "config_request", "id": "busy"})
+        with patch.object(self.telemetry, "open", create=True) as open_file:
+            self.telemetry.poll()
+        open_file.assert_not_called()
+        self.assertIn("mission", self.uart.output[0]["error"])
+
+    def test_classic_export_keeps_shared_settings_and_omits_telemetry_options(self):
+        source = (BASE / "settings.toml").read_text(encoding="utf-8")
+        applied = {
+            "start_propagation_height": 178,
+            "security_leeway": 1,
+            "brightness_detection_window": 2,
+            "tape_order": "white_black",
+            "start_height_check": True,
+            "motor_power_arming": 40,
+            "brightness_white_max_percent": 13,
+        }
+        exported = tomllib.loads(self.telemetry._export_settings_text(source, applied, "classic"))
+        original = tomllib.loads(source)
+        expected = {key: original[key] for _, keys in self.telemetry._CLASSIC_SETTINGS
+                    for key in keys}
+        expected.update(START_PROPAGATION_HEIGHT=178, BRIGHTNESS_DETECTION_WINDOW=2,
+                        BRIGHTNESS_WHITE_MAX_PERCENT=13)
+        self.assertEqual(exported, expected)
+        self.assertNotIn("TELEMETRY_RX_GP", exported)
+        self.assertNotIn("TAPE_ORDER", exported)
+        self.assertNotIn("START_TRIGGER_MODE", exported)
+        self.assertNotIn("MOTOR_POWER_ARMING", exported)
+        self.assertNotIn("BRIGHTNESS_RISE_DETECTION", exported)
+        self.assertNotIn("BRIGHTNESS_SAMPLES", exported)
 
     def test_production_mission_transmits_settings_and_archive_samples(self):
         self.telemetry.mode = "prod"

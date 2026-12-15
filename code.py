@@ -7,6 +7,7 @@ from intelligence import Intelligence
 from utils import (
     AvailableMusics,
     error_leds_state,
+    forward,
     get_brightness,
     get_height,
     initialize_ultrasonic_sensor,
@@ -62,8 +63,9 @@ def print_mission_readings(
                     " | fenetre optique [{}, {}] cm ({})").format(
                         height, median, distance_threshold, median - distance_threshold,
                         window_low, window_high, "dedans" if in_zone else "dehors")
-    print("{} | {} | luminosite {:.2f} %, ref {} | {}".format(
-        "Armement" if marker == 0 else "Repere {}".format(marker), distance, brightness,
+    print("{} | {} | luminosite {}, ref {} | {}".format(
+        "Armement" if marker == 0 else "Repere {}".format(marker), distance,
+        "{:.2f} %".format(brightness) if brightness is not None else "indisponible",
         "{:.2f} %".format(reference) if reference is not None else "en calibration", optical))
 
 
@@ -101,9 +103,10 @@ def poll_remote_stop():
     return telemetry.emergency_latched
 
 
-def handle_start_action(decision_engine, development_mode=False, uart_ready=False):
+def handle_start_action(decision_engine, development_mode=False, uart_ready=False, comparison=None):
+    start_driver = comparison or decision_engine.start_trigger_mode
     print("Controle de la hauteur avant depart..." if decision_engine.start_height_check
-          and decision_engine.start_trigger_mode != "light"
+          and start_driver != "light"
           else "Verification de la hauteur initiale desactivee.")
     def report(*details):
         if development_mode:
@@ -129,6 +132,11 @@ def handle_start_action(decision_engine, development_mode=False, uart_ready=Fals
 
     mission_started = False
     result = False
+    comparison_result = None
+
+    def report_comparison(value):
+        nonlocal comparison_result
+        comparison_result = value
 
     def report_start(phase):
         nonlocal mission_started
@@ -138,7 +146,10 @@ def handle_start_action(decision_engine, development_mode=False, uart_ready=Fals
                     "distance_samples", "max_invalid_readings", "max_height_change_cm_per_reading",
                     "max_median_jump_cm", "brightness_samples", "min_brightness_samples"):
             snapshot[key] = getattr(decision_engine, key)
-        telemetry.send_mission_event("start", settings=snapshot, phase=phase, mode=telemetry.mode)
+        details = {"settings": snapshot, "phase": phase, "mode": telemetry.mode}
+        if comparison is not None:
+            details["comparison"] = comparison
+        telemetry.send_mission_event("start", **details)
 
     def report_start_refusal(minimum_height, last_height):
         telemetry.send_mission_event("start_refused",
@@ -147,12 +158,15 @@ def handle_start_action(decision_engine, development_mode=False, uart_ready=Fals
     try:
         if uart_ready:
             telemetry.set_mission_active(True)
+        comparison_options = ({"comparison_driver": comparison, "comparison_reporter": report_comparison}
+                              if comparison is not None else {})
         result = decision_engine.run_intelligence(
             sample_reporter=report if development_mode or uart_ready else None,
             should_stop=poll_remote_stop if uart_ready else None,
             transition_reporter=report_transition if uart_ready else None,
             start_reporter=report_start if uart_ready else None,
             start_refusal_reporter=report_start_refusal if uart_ready else None,
+            **comparison_options,
         )
         return result
     finally:
@@ -160,7 +174,10 @@ def handle_start_action(decision_engine, development_mode=False, uart_ready=Fals
         if uart_ready:
             telemetry.set_mission_active(False)
             if mission_started:
-                telemetry.send_mission_event("end", result="ok" if result else "interrupted")
+                details = {"result": "ok" if result else "interrupted"}
+                if comparison_result is not None:
+                    details["comparison"] = comparison_result
+                telemetry.send_mission_event("end", **details)
 
 
 def wait_for_error_reset(poll=None):
@@ -187,32 +204,59 @@ def loop():
     engine = Intelligence(settings.distance_sensor, settings.brightness_sensor)
     development_mode = False
     start_requested = False
+    requested_comparison = None
     remote_mode = None
     rearming = False
     manual_angle = 90
+    motor_test_deadline = None
 
-    def request_start(_mode):
-        nonlocal start_requested
+    def cancel_motor_test():
+        nonlocal motor_test_deadline
+        if motor_test_deadline is not None:
+            stop()
+            motor_test_deadline = None
+            telemetry.set_motor_test_active(False)
+
+    def request_motor_test(power):
+        nonlocal motor_test_deadline
+        if power == 0:
+            cancel_motor_test()
+            return True
+        if (rearming or start_requested or remote_mode is not None
+                or motor_test_deadline is not None or is_button_pressed(settings.start_button)):
+            return False
+        motor_test_deadline = time.monotonic() + 0.5
+        telemetry.set_motor_test_active(True)
+        forward(power)
+        return True
+
+    def request_start(_mode, comparison=None):
+        nonlocal start_requested, requested_comparison
         if rearming:
             return False
+        cancel_motor_test()
         start_requested = True
+        requested_comparison = comparison
 
     def remote_stop():
-        nonlocal start_requested
+        nonlocal start_requested, requested_comparison, motor_test_deadline
         start_requested = False
+        requested_comparison = None
         stop()
+        motor_test_deadline = None
+        telemetry.set_motor_test_active(False)
         set_mission_leds(255, 0, 0)
         return True
 
     def request_mode(mode):
         nonlocal remote_mode
-        if rearming:
+        if rearming or motor_test_deadline is not None:
             return False
         remote_mode = mode == "dev"
 
     def request_trapdoor(angle):
         nonlocal manual_angle
-        if rearming or start_requested:
+        if rearming or start_requested or motor_test_deadline is not None:
             return False
         requested = settings.TRAPDOOR_OPEN_ANGLE if angle is None else angle
         if not set_trapdoor_position(requested, settle=False):
@@ -221,7 +265,7 @@ def loop():
         return requested
 
     def request_mission_settings(values):
-        if rearming or start_requested:
+        if rearming or start_requested or motor_test_deadline is not None:
             return "Robot indisponible pour modifier les reglages"
         error = engine.update_mission_settings(values)
         if error is None:
@@ -237,7 +281,8 @@ def loop():
         try:
             tx, rx = settings.telemetry_pins()
             telemetry.configure(request_start, remote_stop, request_mode, tx=tx, rx=rx,
-                                on_trapdoor=request_trapdoor, on_mission_settings=request_mission_settings)
+                                on_trapdoor=request_trapdoor, on_mission_settings=request_mission_settings,
+                                on_comparison_start=request_start, on_motor_test=request_motor_test)
             telemetry.set_mission_settings(engine.mission_settings())
             telemetry.mode = "prod"
             uart_ready = True
@@ -246,6 +291,8 @@ def loop():
 
     show_ready_state(development_mode)
     while True:
+        if motor_test_deadline is not None and time.monotonic() >= motor_test_deadline:
+            cancel_motor_test()
         if uart_ready:
             if poll_remote_stop():
                 set_trapdoor_position(90)
@@ -264,12 +311,17 @@ def loop():
 
         physical_long_press = False
         if not start_requested and is_button_pressed(settings.start_button):
+            cancel_motor_test()
             physical_long_press = is_long_start_press(
                 settings.DEVELOPMENT_MODE_HOLD_S, poll_remote_stop if uart_ready else None)
             if uart_ready and telemetry.emergency_latched:
                 continue
         elif not start_requested and remote_mode is None:
-            monitor_idle_state(engine, uart_ready and development_mode, manual_angle > 90)
+            if motor_test_deadline is not None:
+                # Maintenir la scrutation UART jusqu'à la coupure de l'impulsion.
+                time.sleep(max(0, min(0.01, motor_test_deadline - time.monotonic())))
+            else:
+                monitor_idle_state(engine, uart_ready and development_mode, manual_angle > 90)
             continue
 
         if remote_mode is not None or physical_long_press:
@@ -289,6 +341,8 @@ def loop():
             continue
 
         start_requested = False
+        comparison = requested_comparison
+        requested_comparison = None
         try:
             if manual_angle != 90:
                 telemetry.set_mission_active(True)
@@ -297,7 +351,10 @@ def loop():
                         continue
                     raise RuntimeError("Impossible de fermer la trappe avant le depart")
                 manual_angle = 90
-            success = handle_start_action(engine, development_mode, uart_ready)
+            if comparison is None:
+                success = handle_start_action(engine, development_mode, uart_ready)
+            else:
+                success = handle_start_action(engine, development_mode, uart_ready, comparison)
         except Exception as exc:
             print("Erreur d'execution :", exc)
             if uart_ready:

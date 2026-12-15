@@ -1,13 +1,7 @@
-"""Intelligence de descente R.A.L.F. : largage entre deux repères, arrêt au troisième.
-
-La couleur du troisième repère n'est pas précisée par le BOSCARD.
-Le mode CONTRAST_OR_DISTANCE vérifie un contraste lumineux près de sa hauteur,
-avec un arrêt de secours fondé sur la distance. Ce n'est PAS une reconnaissance
-colorimétrique du troisième ruban.
-"""
+"""Intelligence de descente R.A.L.F. entre trois repères sur le câble."""
 
 import time
-from ldr import brightness_percent
+from sensor_comparison import SensorComparison
 
 from utils import (
     AvailableMusics,
@@ -32,6 +26,7 @@ class Intelligence:
         "brightness_drop_detection", "stop_brightness_change_percent", "brightness_confirm_samples",
         "motor_power_arming", "arming_end_offset_cm", "start_validation_timeout_s",
         "tape_order", "brightness_rise_detection", "sensor_below_cable_cm", "start_height_check",
+        "brightness_white_max_percent",
     )
 
     BEFORE_RELEASE = 0
@@ -54,7 +49,8 @@ class Intelligence:
 
         self.brightness_drop_detection = settings.BRIGHTNESS_DROP_DETECTION
         self.brightness_rise_detection = getattr(settings, "BRIGHTNESS_RISE_DETECTION", 20)
-        self.tape_order = getattr(settings, "TAPE_ORDER", "contrast")
+        self.tape_order = getattr(settings, "TAPE_ORDER", "white_only")
+        self.brightness_white_max_percent = getattr(settings, "BRIGHTNESS_WHITE_MAX_PERCENT", 15)
         self.stop_brightness_change_percent = settings.STOP_BRIGHTNESS_CHANGE_PERCENT
         self.stop_detection_mode = settings.STOP_DETECTION_MODE
         self.start_trigger_mode = getattr(settings, "START_TRIGGER_MODE", "both")
@@ -96,7 +92,8 @@ class Intelligence:
             return "Reglages de mission incomplets ou inconnus"
         keys = set(values)
         expected = set(self.MISSION_SETTINGS)
-        if keys != expected and keys != expected - {"start_height_check"}:
+        optional = {"start_height_check", "brightness_white_max_percent"}
+        if not (expected - optional <= keys <= expected):
             return "Reglages de mission incomplets ou inconnus"
         if type(values.get("start_height_check", self.start_height_check)) is not bool:
             return "START_HEIGHT_CHECK doit etre un booleen"
@@ -158,6 +155,7 @@ class Intelligence:
             ("STOP_BRIGHTNESS_DETECTION_WINDOW", 0, 10, False),
             ("BRIGHTNESS_RISE_DETECTION", 0, 100, False),
             ("BRIGHTNESS_DROP_DETECTION", 0, 100, False),
+            ("BRIGHTNESS_WHITE_MAX_PERCENT", 0, 95, True),
             ("STOP_BRIGHTNESS_CHANGE_PERCENT", 0, 100, False),
             ("MAX_HEIGHT_CHANGE_CM_PER_READING", 0, 320, False),
             ("TRAPDOOR_OPEN_ANGLE", 90, 180, True),
@@ -177,8 +175,8 @@ class Intelligence:
                 self.brightness_detection_window <= self.arming_end_offset_cm
                 <= 320 - self.start_propagation_height):
             return "ARMING_END_OFFSET_CM doit placer la fin de l'armement entre la fenetre et 320 cm"
-        if self.tape_order not in ("white_black", "black_white", "contrast"):
-            return "TAPE_ORDER doit valoir white_black, black_white ou contrast"
+        if self.tape_order not in ("white_only", "white_black", "black_white", "contrast"):
+            return "TAPE_ORDER doit valoir white_only, white_black, black_white ou contrast"
         for key in ("START_TRIGGER_MODE", "END_TRIGGER_MODE", "STOP_TRIGGER_MODE"):
             value = getattr(self, key.lower())
             if value not in ("distance", "both", "light", "dual"):
@@ -238,8 +236,14 @@ class Intelligence:
     def _valid_brightness(brightness):
         return isinstance(brightness, (int, float)) and not isinstance(brightness, bool) and 0 <= brightness <= 100
 
+    def _black_threshold(self, reference):
+        return max(50, reference * (1 + self.brightness_rise_detection / 100))
+
+    def _white_threshold(self, reference):
+        return max(15, reference * (1 - self.brightness_drop_detection / 100))
+
     def _read_brightness(self):
-        return brightness_percent(self.brightness_sensor.get_value())
+        return self.brightness_sensor.get_value() * 100 / 65535
 
     def _run_start_actions(self, should_stop=None):
         print("Premier repere : ouverture de la trappe.")
@@ -294,7 +298,8 @@ class Intelligence:
             time.sleep(0.5)
 
     def run_intelligence(self, sample_reporter=None, should_stop=None, transition_reporter=None,
-                         start_reporter=None, start_refusal_reporter=None):
+                         start_reporter=None, start_refusal_reporter=None,
+                         comparison_driver=None, comparison_reporter=None):
         """Retourne True en fin de mission, False en urgence, None si le départ est refusé.
 
         Le moteur et la trappe sont remis à leur état sûr par le bloc finally,
@@ -306,16 +311,22 @@ class Intelligence:
         brightness_history = []
         brightness_reference = None
         clearance_reference = None
+        white_clearance = False
         clearance_samples = 0
         last_median_height = None
         consecutive_invalid = 0
         brightness_confirmations = 0
         first_band_confirmed = False
-        sequence_enabled = self.tape_order != "contrast"
+        white_only = self.tape_order == "white_only"
+        sequence_enabled = self.tape_order in ("white_black", "black_white")
         trigger_modes = (self.start_trigger_mode, self.end_trigger_mode, self.stop_trigger_mode)
+        comparison = None
+        if comparison_driver in ("distance", "light"):
+            comparison = SensorComparison(comparison_driver, self)
+            trigger_modes = (comparison_driver,) * len(trigger_modes)
         try:
             # La zone du premier repère commence au bord haut de la fenêtre.
-            if self.start_height_check and self.start_trigger_mode != "light":
+            if self.start_height_check and trigger_modes[0] != "light":
                 arming_height = self.start_propagation_height + self.brightness_detection_window
                 deadline = time.monotonic() + self.start_validation_timeout_s
                 height = None
@@ -363,34 +374,67 @@ class Intelligence:
                 light_only = trigger_mode == "light"
                 final_phase = phase == self.AFTER_RELEASE
                 current_height = None if light_only else self.height_on_cable(self.distance_sensor.get_distance())
-                current_brightness = self._read_brightness()
-                recent_samples.append((current_height, round(current_brightness, 2)))
+                if light_only and comparison is not None:
+                    try:
+                        current_height = self.height_on_cable(self.distance_sensor.get_distance())
+                    except (OSError, RuntimeError, ValueError):
+                        current_height = None
+                try:
+                    current_brightness = self._read_brightness()
+                except (OSError, RuntimeError, ValueError):
+                    if comparison is None or light_only:
+                        raise
+                    current_brightness = None
+                recent_samples.append((current_height, None if current_brightness is None
+                                       else round(current_brightness, 2)))
                 if len(recent_samples) > 3:
                     recent_samples.pop(0)
 
+                light_calibrating = False
+                if white_clearance:
+                    # Interdit une nouvelle confirmation avant d'avoir quitté le repère.
+                    if (self._valid_brightness(current_brightness)
+                            and current_brightness >= self.brightness_white_max_percent + 5):
+                        clearance_samples += 1
+                    else:
+                        clearance_samples = 0
+                    if clearance_samples >= self.brightness_confirm_samples:
+                        white_clearance = False
+                        clearance_samples = 0
                 if light_only:
                     median_height = distance_threshold = window_low = window_high = None
                     in_zone = None
                     distance_triggered = False
+                    if comparison is not None:
+                        elapsed_ms = round((time.monotonic() - start_time) * 1000)
+                        median_height = comparison.passive_median(current_height, self)
+                        comparison.observe(median_height, current_brightness, elapsed_ms, self)
                     if clearance_reference is not None:
                         # Wait for the cable between markers before calibrating again.
-                        low = clearance_reference * (1 - self.brightness_drop_detection / 100)
-                        high = clearance_reference * (1 + self.brightness_rise_detection / 100)
-                        if low < current_brightness < high:
+                        if self._valid_brightness(current_brightness) and (
+                                current_brightness < self._black_threshold(clearance_reference)):
                             clearance_samples += 1
                         else:
                             clearance_samples = 0
                         if clearance_samples < self.brightness_confirm_samples:
-                            continue
-                        clearance_reference = None
-                        clearance_samples = 0
-                    if brightness_reference is None and self._valid_brightness(current_brightness):
+                            if comparison is None:
+                                continue
+                            light_calibrating = True
+                        else:
+                            clearance_reference = None
+                            clearance_samples = 0
+                    if (not white_only and not light_calibrating and brightness_reference is None
+                            and self._valid_brightness(current_brightness)):
                         brightness_history.append(current_brightness)
                         if len(brightness_history) >= self.min_brightness_samples:
                             brightness_reference = sum(brightness_history) / len(brightness_history)
-                        continue
+                        if comparison is None:
+                            continue
+                        light_calibrating = True
                 else:
                     if current_height is None:
+                        if comparison is not None:
+                            comparison.observe(None, current_brightness, 0, self)
                         consecutive_invalid += 1
                         distance_history.clear()
                         brightness_confirmations = 0
@@ -415,6 +459,8 @@ class Intelligence:
                             self.max_median_jump_cm,
                         )
                         if abs(median_height - last_median_height) > allowed_change:
+                            if comparison is not None:
+                                comparison.observe(None, current_brightness, 0, self)
                             consecutive_invalid += 1
                             distance_history.clear()
                             brightness_confirmations = 0
@@ -429,6 +475,9 @@ class Intelligence:
 
                     last_median_height = median_height
                     consecutive_invalid = 0
+                    if comparison is not None:
+                        elapsed_ms = round((time.monotonic() - start_time) * 1000)
+                        comparison.observe(median_height, current_brightness, elapsed_ms, self)
                     if arming and median_height <= arming_end_height:
                         if should_stop is not None and should_stop():
                             return False
@@ -453,7 +502,8 @@ class Intelligence:
                                          > median_height > target + max(self.security_leeway, window))
 
                     # Référence adaptée à chaque phase, sans hypothèse sur la lumière ambiante.
-                    if brightness_reference is None and self._valid_brightness(current_brightness):
+                    if (not white_only and brightness_reference is None
+                            and self._valid_brightness(current_brightness)):
                         if can_calibrate:
                             brightness_history.append(current_brightness)
                             if len(brightness_history) > self.brightness_samples:
@@ -472,26 +522,31 @@ class Intelligence:
                 optical_value = current_brightness
                 optical_margin = None
                 expected_band = None
-                if sequence_enabled and optical_enabled:
+                if white_only and optical_enabled:
+                    expected_band = "white"
+                    optical_threshold = self.brightness_white_max_percent
+                    if self._valid_brightness(current_brightness):
+                        optical_margin = optical_threshold - optical_value
+                elif sequence_enabled and optical_enabled:
                     white_expected = (self.tape_order == "white_black") != first_band_confirmed
                     expected_band = "white" if white_expected else "black"
-                if (optical_enabled and brightness_reference is not None
+                if (optical_enabled and not light_calibrating and brightness_reference is not None
                         and self._valid_brightness(current_brightness)):
-                    if expected_band == "white" and brightness_reference > 0:
-                        optical_threshold = brightness_reference * (1 + self.brightness_rise_detection / 100)
-                        optical_margin = optical_value - optical_threshold
-                    elif expected_band == "black" and brightness_reference > 0:
-                        optical_threshold = brightness_reference * (1 - self.brightness_drop_detection / 100)
+                    if expected_band == "white":
+                        optical_threshold = self._white_threshold(brightness_reference)
                         optical_margin = optical_threshold - optical_value
+                    elif expected_band == "black":
+                        optical_threshold = self._black_threshold(brightness_reference)
+                        optical_margin = optical_value - optical_threshold
                     elif not sequence_enabled and final_phase and brightness_reference > 0:
                         optical_value = abs(current_brightness - brightness_reference)
                         optical_threshold = brightness_reference * self.stop_brightness_change_percent / 100
                         optical_margin = optical_value - optical_threshold
                     elif not sequence_enabled and not final_phase:
-                        optical_threshold = brightness_reference * (1 - self.brightness_drop_detection / 100)
-                        optical_margin = optical_threshold - optical_value
+                        optical_threshold = self._black_threshold(brightness_reference)
+                        optical_margin = optical_value - optical_threshold
 
-                if (not light_only and not in_zone) or optical_margin is None:
+                if white_clearance or (not light_only and not in_zone) or optical_margin is None:
                     first_band_confirmed = False
                     brightness_confirmations = 0
                 elif optical_margin >= 0:
@@ -499,9 +554,8 @@ class Intelligence:
                 else:
                     brightness_confirmations = 0
                     if light_only and first_band_confirmed and (
-                            brightness_reference * (1 - self.brightness_drop_detection / 100)
-                            < current_brightness
-                            < brightness_reference * (1 + self.brightness_rise_detection / 100)):
+                            self._white_threshold(brightness_reference)
+                            < current_brightness < self._black_threshold(brightness_reference)):
                         first_band_confirmed = False
                 brightness_triggered = brightness_confirmations >= self.brightness_confirm_samples
                 if sequence_enabled and brightness_triggered and not first_band_confirmed:
@@ -512,24 +566,44 @@ class Intelligence:
                 if sample_reporter is not None:
                     now = time.monotonic()
                     if now >= next_report_at:
+                        sample_reference = brightness_reference
+                        confirmations = brightness_confirmations
+                        if comparison is not None:
+                            observed = comparison.markers[phase]
+                            if light_only:
+                                distance_threshold = observed.threshold
+                                window_low, window_high = observed.lower, observed.upper
+                                in_zone = (None if median_height is None else
+                                           window_low <= median_height <= window_high)
+                            else:
+                                optical_enabled = True
+                                sample_reference = observed.reference
+                                optical_threshold = observed.optical_threshold
+                                optical_margin = observed.optical_margin
+                                expected_band = observed.expected_band
+                                confirmations = observed.confirmations
                         sample_reporter(
                             0 if arming else phase + 1, current_height, median_height,
                             arming_end_height if arming else distance_threshold,
                             window_low, window_high, in_zone, current_brightness,
-                            brightness_reference, optical_enabled, optical_value, optical_threshold,
-                            optical_margin, brightness_confirmations, self.brightness_confirm_samples,
+                            sample_reference, optical_enabled, optical_value, optical_threshold,
+                            optical_margin, confirmations, self.brightness_confirm_samples,
                             expected_band,
                         )
                         next_report_at = now + 0.125
 
                 dual_fallback = (trigger_mode == "dual" and distance_triggered
                                  and median_height < window_low)
-                if trigger_mode == "dual":
+                if comparison is not None:
+                    phase_triggered = brightness_triggered if light_only else distance_triggered
+                elif trigger_mode == "dual":
                     phase_triggered = distance_triggered and (brightness_triggered or dual_fallback)
                 else:
                     phase_triggered = distance_triggered or brightness_triggered
                 if not phase_triggered:
                     continue
+                if comparison is not None:
+                    comparison.markers[phase].action(elapsed_ms)
 
                 if dual_fallback:
                     source = "secours ultrasons : validation optique absente"
@@ -544,8 +618,12 @@ class Intelligence:
                     distance_delta = None if light_only else median_height - distance_threshold
                     transition_reporter(phase + 1, source, distance_delta, optical_margin)
 
-                if not final_phase and trigger_modes[phase + 1] == "light" and brightness_triggered:
-                    clearance_reference = brightness_reference
+                if not final_phase:
+                    next_is_light_only = trigger_modes[phase + 1] == "light"
+                    if white_only and (brightness_triggered or next_is_light_only):
+                        white_clearance = True
+                    elif brightness_triggered and next_is_light_only:
+                        clearance_reference = brightness_reference
 
                 if phase == self.BEFORE_RELEASE:
                     if should_stop is None:
@@ -580,3 +658,5 @@ class Intelligence:
                 set_trapdoor_position(90)  # position de sécurité pour le transport
             except Exception as exc:
                 print("Echec fermeture de securite de la trappe :", exc)
+            if comparison is not None and comparison_reporter is not None:
+                comparison_reporter(comparison.summary())

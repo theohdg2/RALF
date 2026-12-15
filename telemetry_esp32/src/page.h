@@ -54,8 +54,14 @@ h2{font-size:21px;margin:0}
 .angle-controls output{min-width:3ch;color:var(--blue);font-variant-numeric:tabular-nums}
 .mission-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0}
 .mission-fields label{display:grid;gap:6px;color:var(--muted);font-size:.875rem}
+.mission-fields label[hidden]{display:none}
 .mission-fields input,.mission-fields select{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:#111e2a;color:var(--text);font:inherit}
 .mission-fields input[type="checkbox"]{width:1.2rem;height:1.2rem;margin:0;accent-color:var(--blue)}
+.comparison-controls{margin-top:12px}
+.comparison-controls select{margin-left:6px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#111e2a;color:var(--text);font:inherit}
+.comparison-table{overflow:auto}
+.comparison-table table{border-collapse:collapse;width:100%;text-align:left}
+.comparison-table th,.comparison-table td{padding:9px 12px;border-bottom:1px solid var(--line)}
 #journal{overflow-anchor:none}
 .journal-limit select{margin-left:6px;padding:6px;border:1px solid var(--line);border-radius:8px;background:#111e2a;color:var(--text);font:inherit}
 </style></head><body><main>
@@ -77,6 +83,11 @@ h2{font-size:21px;margin:0}
 <div class="angle-controls"><label for="trapdoorAngle">Ouverture</label>
 <input id="trapdoorAngle" type="range" min="0" max="90" value="0" disabled>
 <output id="trapdoorAngleValue" for="trapdoorAngle">0°</output></div>
+</div><div class="trapdoor-controls">
+<div class="angle-controls"><label for="motorPower">Test moteur (PWM)</label>
+<input id="motorPower" type="range" min="0" max="100" step="1" value="0" aria-describedby="motorTestHint" disabled>
+<output id="motorPowerValue" for="motorPower">0 %</output></div>
+<p id="motorTestHint" class="hint">Au repos, valider le curseur envoie une impulsion de 500 ms. Revenir à 0 % coupe le test.</p>
 </div><p id="modeState" class="hint">Mode appliqué sur le Pico : inconnu</p>
 <p id="command" role="status" aria-live="polite">Aucune commande envoyée.</p>
 <p class="hint">Après un arrêt d’urgence, maintiens le bouton du robot environ 2 s pour le réarmer.</p></section>
@@ -85,6 +96,27 @@ h2{font-size:21px;margin:0}
 <p id="triggerDistance" class="hint">Ultrasons —</p>
 <p id="triggerLight" class="hint">Luminosité —</p>
 <p id="lastTransition" role="status">Aucune transition reçue.</p>
+</section>
+<section class="controls" aria-labelledby="comparisonTitle">
+<h2 id="comparisonTitle">Comparaison des capteurs</h2>
+<div class="bar comparison-controls">
+<label for="comparisonDriver">Capteur pilote<select id="comparisonDriver" disabled>
+<option value="distance">Ultrasons</option><option value="light">Luminosité</option>
+</select></label>
+<span>Capteur observé <output id="comparisonSensor" for="comparisonDriver">Luminosité</output></span>
+<button id="startComparison" class="primary" disabled>Lancer une comparaison</button>
+</div>
+<p>Mesure du capteur observé <output id="comparisonValue">—</output></p>
+<p class="hint">Seul le capteur pilote déclenche les actions de cette mission. Les réglages de mission sont conservés.</p>
+<p class="hint" id="comparisonState" role="status">En attente du Pico.</p>
+<div class="comparison-table" id="comparisonResult" hidden>
+<p class="hint" id="comparisonReportTitle"></p>
+<p class="hint">Un écart de 250 ms ou moins est quasi simultané. La validation duale vérifie les deux capteurs au même tour de mesure.</p>
+<table>
+<thead><tr><th scope="col">Repère</th><th scope="col">Action réelle</th><th scope="col">Détection observée</th><th scope="col">Écart observé − action</th><th scope="col">Validation des deux</th></tr></thead>
+<tbody id="comparisonRows"></tbody>
+</table>
+</div>
 </section>
 <section class="controls" aria-labelledby="missionSettingsTitle">
 <h2 id="missionSettingsTitle">Paramètres de mission</h2>
@@ -109,21 +141,32 @@ h2{font-size:21px;margin:0}
 <label>Marge de secours (cm)<input name="security_leeway" type="number" min="0.01" max="10" step="any" required></label>
 <label>Demi-fenêtre optique début et fin (cm)<input name="brightness_detection_window" type="number" min="0.01" max="10" step="any" required></label>
 <label>Demi-fenêtre optique arrêt (cm)<input name="stop_brightness_detection_window" type="number" min="0.01" max="10" step="any" required></label>
-<label>Ordre des scotchs<select name="tape_order"><option value="black_white" selected>Noir puis blanc</option><option value="white_black">Blanc puis noir</option><option value="contrast">Contraste simple (historique)</option></select></label>
-<label>Hausse de luminosité du blanc (%)<input name="brightness_rise_detection" type="number" min="0.01" max="100" step="any" required></label>
-<label>Baisse de luminosité du noir (%)<input name="brightness_drop_detection" type="number" min="0.01" max="100" step="any" required></label>
-<label>Contraste à l’arrêt, mode historique (%)<input name="stop_brightness_change_percent" type="number" min="0.01" max="100" step="any" required></label>
+<label>Repère optique<select id="tapeOrder" name="tape_order"><option value="white_only" selected>Blanc seul</option><option value="black_white">Noir puis blanc</option><option value="white_black">Blanc puis noir</option><option value="contrast">Contraste simple (historique)</option></select></label>
+<label id="whiteThresholdLabel">Signal maximal du blanc seul (%)<input name="brightness_white_max_percent" type="number" min="0" max="95" step="any" value="15" required></label>
+<label id="relativeRiseLabel" hidden>Hausse du signal pour le noir (%)<input name="brightness_rise_detection" type="number" min="0.01" max="100" step="any" required></label>
+<label id="relativeDropLabel" hidden>Baisse du signal pour le blanc (%)<input name="brightness_drop_detection" type="number" min="0.01" max="100" step="any" required></label>
+<label id="stopContrastLabel" hidden>Contraste à l’arrêt, mode historique (%)<input name="stop_brightness_change_percent" type="number" min="0.01" max="100" step="any" required></label>
 <label>Confirmations optiques<input name="brightness_confirm_samples" type="number" min="1" step="1" required></label>
 </div>
+<div class="bar">
 <button type="submit" class="primary">Appliquer les réglages</button>
+<button type="button" id="exportTelemetry" hidden>Exporter pour Télémétrie</button>
+<button type="button" id="exportClassic" hidden>Exporter pour Classic</button>
+</div>
 </fieldset>
 <p id="settingsFeedback" class="hint" role="status">En attente des réglages du Pico.</p>
+<p id="configFeedback" class="hint" role="status" hidden></p>
 </form>
 </section>
 <section class="controls">
 <h2>Dernière mission</h2>
 <p id="recordingState" class="hint" role="status">Aucune mission enregistrée.</p>
 <a id="missionDownload" href="/mission.tsv" download hidden>Télécharger la mission (TSV)</a>
+<div id="missionArchive" hidden>
+<h3>Missions sauvegardées</h3>
+<p id="missionArchiveStatus" role="status" class="hint"></p>
+<ol id="missionArchiveFiles"></ol>
+</div>
 </section>
 <div class="bar">
 <h2>Journal des messages reçus</h2>
@@ -153,7 +196,9 @@ let actionBusy=false;
 let awaitId=null;
 let pendingAngle=null;
 let currentAction=null;
-let stopRequested=false;
+let actionSequence=0;
+let motorTestAvailable=false;
+let motorOffPending=false;
 
 let connected=false;
 let robotActive=false;
@@ -161,6 +206,17 @@ let robotEmergency=false;
 let actualMode='inconnu';
 let settingsAvailable=false;
 let settingsDirty=false;
+let comparisonAvailable=false;
+let activeComparison='';
+let shownComparison='';
+let archiveSupported=false;
+let archiveClockBoot=null;
+let archiveClockRetry=0;
+let displayedArchives='';
+let configSupported=false;
+let configBusy=false;
+let configExportId=null;
+let configExportDeadline=0;
 
 const fmt=value=>value==null?'—':String(value);
 function stamp(ms){
@@ -184,7 +240,8 @@ function triggerDistanceLabel(d){
 function triggerLightLabel(d){
  const band={white:' · bande attendue : blanc',black:' · bande attendue : noir'}[d.expected_band]||'';
  const window=d.window_low_cm==null?'':' · fenêtre '+fmt(d.window_low_cm)+'–'+fmt(d.window_high_cm)+' cm ('+(d.in_window?'dedans':'dehors')+')';
- return 'Luminosité'+band+' · réf. '+decimal(d.brightness_reference_pct)+' % · seuil '+decimal(d.optical_threshold_pct)+' % · marge '+delta(d.optical_margin_pct,'pt')+window+' · confirmations '+d.confirmations+'/'+d.required;
+ const reference=d.brightness_reference_pct==null?'':' · réf. '+decimal(d.brightness_reference_pct)+' %';
+ return 'Luminosité'+band+reference+' · seuil '+decimal(d.optical_threshold_pct)+' % · marge '+delta(d.optical_margin_pct,'pt')+window+' · confirmations '+d.confirmations+'/'+d.required;
 }
 function updateTriggerReadings(d){
  el('triggerDistance').textContent=d?triggerDistanceLabel(d):'Ultrasons —';
@@ -264,6 +321,13 @@ function updateDataState(live){
   actualMode==='prod'?'Actualisation des mesures en pause · PROD':
   active?'Actualisation des mesures active · DEV':'Actualisation en attente de mesures · DEV';
 }
+function updateOpticalFields(){
+ const mode=el('tapeOrder').value;
+ el('whiteThresholdLabel').hidden=mode!=='white_only';
+ el('relativeRiseLabel').hidden=mode==='white_only';
+ el('relativeDropLabel').hidden=mode==='white_only'||mode==='contrast';
+ el('stopContrastLabel').hidden=mode!=='contrast';
+}
 function syncMissionSettings(values){
  settingsAvailable=Boolean(values);
  if(!settingsAvailable||settingsDirty)return;
@@ -271,27 +335,38 @@ function syncMissionSettings(values){
   if(input.type==='checkbox'){
    input.disabled=typeof values[input.name]!=='boolean';
    input.checked=values[input.name]!==false;
+  }else if(input.name==='brightness_white_max_percent'){
+   input.disabled=typeof values[input.name]!=='number';
+   if(!input.disabled)input.value=values[input.name];
   }else input.value=values[input.name];
  }
+ updateOpticalFields();
 }
 function buttons(){
  const blocked=!connected||robotActive||robotEmergency||actualMode==='inconnu';
- const busy=actionBusy||!!awaitId;
+ const busy=actionBusy||!!awaitId||configBusy;
  el('start').disabled=blocked||busy;
+ el('startComparison').disabled=blocked||busy||!comparisonAvailable;
+ el('comparisonDriver').disabled=blocked||busy||!comparisonAvailable;
  el('missionInputs').disabled=blocked||busy||!settingsAvailable;
  el('mode').disabled=blocked||busy;
  el('openTrapdoor').disabled=blocked||busy;
  el('trapdoorAngle').disabled=blocked||(busy&&currentAction!=='trapdoor');
+ el('motorPower').disabled=blocked||!motorTestAvailable||(busy&&currentAction!=='motor_test');
+ for(const button of [el('exportTelemetry'),el('exportClassic')]){
+  button.hidden=!configSupported;
+  button.disabled=blocked||busy||!settingsAvailable;
+ }
 }
 function updateAngle(angle){
  el('trapdoorAngle').value=angle;
  el('trapdoorAngleValue').textContent=angle+'°';
 }
 function sendPendingAngle(){
- if(pendingAngle===null||actionBusy||awaitId)return;
+ if(pendingAngle===null||actionBusy||awaitId||configBusy)return;
  const angle=pendingAngle;
  pendingAngle=null;
- if(connected&&!robotActive&&!robotEmergency)action('trapdoor','',angle+90);
+ if(connected&&!robotActive&&!robotEmergency)action('trapdoor',{angle:angle+90});
 }
 async function readJsonResponse(response){
  const type=response.headers.get('Content-Type')||'';
@@ -314,7 +389,65 @@ async function post(url,body){
   body,
  }));
 }
-async function action(name,mode,angle,settings){
+function configFeedback(message){
+ const feedback=el('configFeedback');
+ feedback.textContent=message;
+ feedback.hidden=false;
+}
+function finishConfigExport(message){
+ configBusy=false;
+ configExportId=null;
+ configFeedback(message);
+ buttons();
+}
+async function requestConfigExport(profile){
+ configBusy=true;
+ configExportDeadline=Date.now()+20000;
+ configFeedback('Lecture des réglages appliqués sur le Pico…');
+ buttons();
+ try{
+  const response=await post('/config-export',new URLSearchParams({profile}));
+  configExportId=response.id;
+ }catch(error){
+  finishConfigExport(error.message);
+ }
+}
+async function fetchConfiguration(id){
+ try{
+  const response=await fetch('/settings.toml?id='+encodeURIComponent(id),{
+   cache:'no-store',headers:{'X-RALF-Token':boot||''},
+  });
+  if(!response.ok)await readJsonResponse(response);
+  const url=URL.createObjectURL(await response.blob());
+  const link=document.createElement('a');
+  link.href=url;
+  link.download='settings.toml';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  finishConfigExport('settings.toml téléchargé.');
+ }catch(error){
+  finishConfigExport(error.message);
+ }
+}
+function updateConfigExport(state){
+ configSupported=Boolean(state);
+ if(!configExportId)return;
+ if(Date.now()>=configExportDeadline){
+  finishConfigExport('L’export de configuration a expiré.');
+ }else if(state?.id===configExportId&&state.state==='error'){
+  finishConfigExport(state.error);
+ }else if(state?.id===configExportId&&state.state==='ready'){
+  const id=configExportId;
+  configExportId=null;
+  fetchConfiguration(id);
+ }
+}
+el('exportTelemetry').onclick=()=>requestConfigExport('telemetry');
+el('exportClassic').onclick=()=>requestConfigExport('classic');
+async function action(name,{mode,angle,settings,comparison,power}={}){
+ const sequence=++actionSequence;
  currentAction=name;
  actionBusy=true;
  buttons();
@@ -330,50 +463,86 @@ async function action(name,mode,angle,settings){
    angle:angle??'',
    settings:settings?JSON.stringify(settings):'',
   });
+  if(name==='start'&&archiveSupported)parameters.set('epoch_ms',Date.now());
+  if(name==='start'&&comparison)parameters.set('comparison',comparison);
+  if(name==='motor_test')parameters.set('power',power);
   const response=await post('/action',parameters);
   // Une réponse tardive de démarrage ne remplace pas l’affichage d’un arrêt plus récent.
-  if(name!=='stop'&&stopRequested)return;
+  if(sequence!==actionSequence)return;
   awaitId=response.id;
   status.textContent='Commande envoyée. Confirmation du Pico attendue.';
  }catch(error){
-  if(name==='stop'||!stopRequested){
+  if(sequence===actionSequence){
    status.textContent=error.message;
    status.className='bad';
+   el('mode').checked=actualMode==='prod';
+   if(name==='mission_settings')el('settingsFeedback').textContent=error.message;
   }
-  el('mode').checked=actualMode==='prod';
-  if(name==='mission_settings')el('settingsFeedback').textContent=error.message;
  }finally{
-  actionBusy=false;
-  buttons();
+  if(sequence===actionSequence){
+   actionBusy=false;
+   if(name==='motor_test'&&power>0&&motorOffPending){
+    motorOffPending=false;
+    action('motor_test',{power:0});
+   }else{
+    buttons();
+   }
+  }
  }
 }
 el('start').onclick=()=>{
- stopRequested=false;
  action('start');
+};
+function comparisonSensorName(sensor){
+ return sensor==='distance'?'Ultrasons':'Luminosité';
+}
+function updateComparisonSensor(value){
+ const driver=activeComparison||el('comparisonDriver').value;
+ const observer=driver==='distance'?'light':'distance';
+ el('comparisonSensor').textContent=comparisonSensorName(observer);
+ el('comparisonValue').textContent=Number.isFinite(value)?
+  decimal(value)+(observer==='distance'?' cm':' %'):'—';
+}
+el('comparisonDriver').onchange=()=>updateComparisonSensor(null);
+el('startComparison').onclick=()=>{
+ if(el('startComparison').disabled)return;
+ action('start',{comparison:el('comparisonDriver').value});
 };
 el('stop').onclick=()=>{
  pendingAngle=null;
- stopRequested=true;
+ motorOffPending=false;
  action('stop');
 };
 el('mode').onchange=()=>{
- stopRequested=false;
- action('mode',el('mode').checked?'prod':'dev');
+ action('mode',{mode:el('mode').checked?'prod':'dev'});
 };
 el('openTrapdoor').onclick=()=>{
  pendingAngle=null;
- stopRequested=false;
  action('trapdoor');
 };
 el('trapdoorAngle').oninput=()=>{
  if(el('trapdoorAngle').disabled)return;
  pendingAngle=Number(el('trapdoorAngle').value);
  updateAngle(pendingAngle);
- stopRequested=false;
  sendPendingAngle();
+};
+el('motorPower').oninput=()=>{
+ el('motorPowerValue').textContent=el('motorPower').value+' %';
+};
+el('motorPower').onchange=()=>{
+ const slider=el('motorPower');
+ if(slider.disabled)return;
+ const power=Number(slider.value);
+ if(power===0&&actionBusy&&currentAction==='motor_test'){
+  motorOffPending=true;
+  return;
+ }
+ if(power>0&&(actionBusy||awaitId))return;
+ action('motor_test',{power});
 };
 el('missionSettings').oninput=()=>{
  settingsDirty=true;
+ updateOpticalFields();
 };
 el('missionSettings').onsubmit=event=>{
  event.preventDefault();
@@ -390,9 +559,8 @@ el('missionSettings').onsubmit=event=>{
   el('settingsFeedback').textContent='Les hauteurs doivent respecter début > fin > arrêt.';
   return;
  }
- stopRequested=false;
  el('settingsFeedback').textContent='En attente de confirmation du Pico…';
- action('mission_settings','',null,fields);
+ action('mission_settings',{settings:fields});
 };
 function updateJournal(snapshot){
  let changed=false;
@@ -402,6 +570,8 @@ function updateJournal(snapshot){
   gap=false;
   boot=snapshot.boot;
   clockBase=Date.now()-snapshot.uptime_ms;
+  archiveClockBoot=null;
+  archiveClockRetry=0;
   awaitId=null;
   pendingAngle=null;
   settingsDirty=false;
@@ -421,6 +591,7 @@ function updatePicoStatus(snapshot){
  robotActive=snapshot.active;
  robotEmergency=snapshot.emergency;
  actualMode=snapshot.mode;
+ motorTestAvailable=Boolean(snapshot.motor_test_available);
 
  updateDataState(snapshot.measures_live);
  const status=el('status');
@@ -451,6 +622,114 @@ function updateMissionRecording(snapshot){
   status.textContent=snapshot.mission_download?'Mesures et paramètres disponibles.':'Aucune mission enregistrée.';
  }
 }
+function comparisonTime(ms){
+ return Number.isFinite(ms)?ms+' ms':'Non détectée';
+}
+function comparisonDelta(difference){
+ if(difference===null)return '—';
+ const timing=Math.abs(difference)<=250?'quasi simultané':
+  difference<0?'observé plus tôt':'observé plus tard';
+ return (difference>0?'+':'')+difference+' ms · '+timing;
+}
+function updateComparison(snapshot){
+ comparisonAvailable=Boolean(snapshot.comparison_available);
+ activeComparison=snapshot.comparison_driver||'';
+ if(activeComparison)el('comparisonDriver').value=activeComparison;
+ const report=snapshot.last_comparison;
+ updateComparisonSensor(snapshot.comparison_observed);
+ const state=el('comparisonState');
+ if(activeComparison){
+  state.textContent='Comparaison en cours · pilote '+comparisonSensorName(activeComparison)+'.';
+ }else if(!comparisonAvailable){
+  state.textContent='Comparaison indisponible : mise à jour ou connexion du Pico nécessaire.';
+ }else{
+  state.textContent=report?'Dernière comparaison terminée.':'Aucune comparaison enregistrée.';
+ }
+
+ const result=el('comparisonResult');
+ result.hidden=!report||Boolean(activeComparison);
+ if(!report)return;
+ const reportKey=JSON.stringify(report);
+ if(reportKey===shownComparison)return;
+ shownComparison=reportKey;
+ el('comparisonReportTitle').textContent='Pilote '+comparisonSensorName(report.driver)+
+  ' · temps écoulé depuis le début de la mission.';
+ const rows=el('comparisonRows');
+ rows.replaceChildren();
+ for(const [index,name] of ['Ouverture','Fermeture','Arrêt'].entries()){
+  const marker=report.markers?.find(item=>item.marker===index+1)||{};
+  const hasAction=Number.isFinite(marker.action_ms);
+  const hasObservation=Number.isFinite(marker.observed_ms);
+  const difference=hasAction&&hasObservation?marker.observed_ms-marker.action_ms:null;
+  let dualAtAction='—';
+  if(hasAction){
+   dualAtAction=marker.dual_at_action===true?'Oui à l’action':
+    marker.dual_at_action===false?'Non à l’action':'Indéterminé à l’action';
+  }
+  const firstDual=Number.isFinite(marker.dual_ms)?' · première à '+comparisonTime(marker.dual_ms):'';
+  const fallback=Number.isFinite(marker.dual_fallback_ms)?
+   ' · secours ultrasons à '+comparisonTime(marker.dual_fallback_ms):'';
+  const cells=[
+   name,
+   hasAction?comparisonTime(marker.action_ms):'Non exécutée',
+   comparisonTime(marker.observed_ms),
+   comparisonDelta(difference),
+   dualAtAction+firstDual+fallback,
+  ];
+  const row=document.createElement('tr');
+  for(const text of cells){
+   const cell=document.createElement('td');
+   cell.textContent=text;
+   row.append(cell);
+  }
+  rows.append(row);
+ }
+}
+function archiveLabel(filename){
+ const date=filename.match(/^RALF-(\d{4}-\d{2}-\d{2}T\d{2})-(\d{2})-(\d{2}\.\d{3}Z)-/);
+ if(!date)return 'Date indisponible';
+ const started=new Date(date[1]+':'+date[2]+':'+date[3]);
+ return started.toLocaleString('fr-BE');
+}
+function updateMissionArchive(archive){
+ const section=el('missionArchive');
+ section.hidden=!archive;
+ archiveSupported=Boolean(archive?.available);
+ if(!archive)return;
+ const status=el('missionArchiveStatus');
+ if(archive.error){
+  status.textContent=archive.error;
+ }else if(archive.saving){
+  status.textContent='Sauvegarde en cours…';
+ }else{
+  status.textContent=archive.files.length+' / 5 missions sauvegardées · '+
+   Math.ceil(archive.used_bytes/1024)+' / '+Math.floor(archive.total_bytes/1024)+' Kio utilisés';
+ }
+ const state=JSON.stringify([robotActive,archive.files]);
+ if(state!==displayedArchives){
+  const list=el('missionArchiveFiles');
+  list.replaceChildren();
+  for(const filename of archive.files){
+   const row=document.createElement('li');
+   const download=document.createElement(robotActive?'span':'a');
+   if(!robotActive){
+    download.href='/mission.tsv?file='+encodeURIComponent(filename);
+    download.download=filename;
+   }
+   download.textContent=archiveLabel(filename)+' · '+filename;
+   row.append(download);
+   list.append(row);
+  }
+  displayedArchives=state;
+ }
+ if(archiveSupported&&boot!==archiveClockBoot&&Date.now()>=archiveClockRetry){
+  const currentBoot=boot;
+  archiveClockRetry=Date.now()+10000;
+  post('/mission-clock',new URLSearchParams({epoch_ms:Date.now()}))
+   .then(()=>{if(boot===currentBoot)archiveClockBoot=currentBoot;})
+   .catch(()=>{});
+ }
+}
 function updateCommand(command){
  if(!awaitId||command.id!==awaitId||command.status==='envoyee')return;
  const accepted=command.status==='confirmee';
@@ -477,6 +756,9 @@ async function refresh(){
   updatePicoStatus(snapshot);
   updateMeasurements(snapshot.data||{},snapshot.measures_live);
   updateMissionRecording(snapshot);
+  updateComparison(snapshot);
+  updateMissionArchive(snapshot.mission_archive);
+  updateConfigExport(snapshot.config_export);
   el('lastTransition').textContent=snapshot.last_transition?
    transitionLabel(snapshot.last_transition):'Aucune transition reçue.';
   updateCommand(snapshot.command);
@@ -486,6 +768,9 @@ async function refresh(){
   sendPendingAngle();
  }catch(error){
   connected=false;
+  if(configExportId&&Date.now()>=configExportDeadline){
+   finishConfigExport('L’export de configuration a expiré.');
+  }
   updateDataState(false);
   const status=el('status');
   status.textContent='Connexion ou données indisponibles ('+error.message+')';

@@ -11,6 +11,19 @@ BASE = pathlib.Path(__file__).resolve().parents[1]
 
 
 class ExtraTests(unittest.TestCase):
+    def test_idle_ldr_conversion_uses_the_16_bit_scale_directly(self):
+        settings = types.ModuleType("settings")
+        settings.brightness_sensor = unittest.mock.Mock()
+        wumons = types.SimpleNamespace(Sensor=object, i2c=None)
+        with unittest.mock.patch.dict(sys.modules, {"settings": settings, "wumons": wumons}):
+            spec = importlib.util.spec_from_file_location("idle_utils", BASE / "utils.py")
+            utils = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(utils)
+            for raw, expected in ((0, 0), (65535, 100), (1600, 2.44), (48000, 73.24)):
+                with self.subTest(raw=raw):
+                    settings.brightness_sensor.get_value.return_value = raw
+                    self.assertAlmostEqual(utils.get_brightness(), expected, places=2)
+
     def test_forward_inverts_direction_before_calling_driver(self):
         motor = unittest.mock.Mock()
         settings = types.ModuleType("settings")

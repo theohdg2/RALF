@@ -110,8 +110,8 @@ class ErrorResetTests(unittest.TestCase):
         self.assertEqual(reported[0][1][:4], (1, 57, 58, 19))
         self.assertEqual(reported[0][1][7], 60)
         optical = next(details for _, details in reported if details[11] is not None)
-        self.assertAlmostEqual(optical[11], 42)
-        self.assertAlmostEqual(optical[12], -18)
+        self.assertAlmostEqual(optical[11], 72)
+        self.assertAlmostEqual(optical[12], -12)
         self.assertTrue(all(b[0] - a[0] >= 0.125
                             for a, b in zip(reported, reported[1:])))
         self.assertEqual(sensor.heights, list(range(60, sensor.heights[-1] - 1, -1)))

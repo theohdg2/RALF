@@ -1,6 +1,6 @@
 # R.A.L.F. — Robot autonome de largage forestier
 
-R.A.L.F. descend le long d’un câble incliné. Trois repères matérialisent l’ouverture de la trappe, sa fermeture et l’arrêt du moteur. Chaque repère mesure **6 cm le long du câble**. Pour le parcours avec **3 cm de blanc suivis de 3 cm de noir** dans le sens de la descente, régler `TAPE_ORDER = "white_black"` avant le départ.
+R.A.L.F. descend le long d’un câble incliné. Trois repères matérialisent l’ouverture de la trappe, sa fermeture et l’arrêt du moteur. Par défaut, chaque repère est une bande blanche détectée sur le câble.
 
 - **Matériel :** Raspberry Pi Pico H + WuKong 2040, moteur CC, servo de trappe, capteur ultrasonique DFRobot URM09, capteur analogique de luminosité, bouton, NeoPixels et buzzer.
 - **Logiciel embarqué :** CircuitPython. `code.py` démarre le robot et `intelligence.py` gère les trois phases de déplacement.
@@ -10,16 +10,16 @@ R.A.L.F. descend le long d’un câble incliné. Trois repères matérialisent l
 | Étape | Repère | Trappe | Commande moteur |
 |---|---|---|---|
 | Armement après validation du départ | Jusqu’à la hauteur de fin d’armement | Fermée | `MOTOR_POWER_ARMING` |
-| Approche et calibration | Avant le 1er repère | Fermée | `MOTOR_POWER_BEFORE_RELEASE` |
+| Approche | Avant le 1er repère | Fermée | `MOTOR_POWER_BEFORE_RELEASE` |
 | Début du largage | 1er repère | Ouverture | `MOTOR_POWER_DURING_RELEASE` |
 | Fin du largage | 2e repère | Fermeture | `MOTOR_POWER_AFTER_RELEASE` |
 | Fin du parcours | 3e repère | Fermée | Arrêt à 0 % |
 
 Au deuxième repère, le robot ferme la trappe et poursuit sa descente jusqu’au troisième repère ou à la hauteur d’arrêt programmée.
 
-La détection optique confirme les deux bandes selon `TAPE_ORDER`. Le tableau de bord permet de choisir **noir puis blanc** (réglage livré), **blanc puis noir** ou le contraste simple historique. Le blanc doit dépasser la hausse relative réglée et le noir la baisse relative réglée. La source est réglable séparément pour les trois repères.
+Le mode optique **Blanc seul** (`TAPE_ORDER = "white_only"`) confirme une bande claire lorsque deux lectures consécutives du LDR sont inférieures ou égales à 15 % de sa plage. Le seuil et le nombre de lectures sont réglables dans le tableau de bord. Pour les parcours équipés de deux bandes, le tableau de bord propose aussi **Noir puis blanc** et **Blanc puis noir**. Le contraste simple historique reste disponible. La source de déclenchement est réglable pour chaque repère.
 
-La luminosité augmente quand la lecture brute du LDR baisse. Sur l’échelle de 0 à 4095, un blanc autour de 100 correspond à 97,6 % et un noir autour de 3000 à 26,7 %.
+Le signal LDR affiché au repos et en mission vaut `get_value() × 100 / 65535`. Le mode blanc seul s’appuie sur un signal bas sur le repère blanc et un signal plus élevé sur le câble nu.
 
 ### Mode développement
 
@@ -37,11 +37,15 @@ Le moniteur série à 115200 bauds affiche l’état du réseau et de l’UART. 
 
 Les commandes de mission sont placées juste sous le résumé, avant les déclenchements et les paramètres de mission. Le journal propose le défilement automatique et un choix de 50, 100, 200 (par défaut), 500 lignes ou toutes les lignes reçues depuis l’ouverture de l’onglet.
 
+Le bloc **Comparaison des capteurs** lance une mission d’essai avec un seul capteur pilote, ultrasons ou luminosité. L’autre reste en observation. Le récapitulatif compare les instants de détection des trois repères et indique si la validation des deux capteurs aurait accepté l’action à cet instant. Ce choix s’applique uniquement à la mission lancée depuis ce bloc.
+
 En développement, le Pico envoie des trames JSON avec la hauteur, la luminosité, la phase et l’état de la trappe, au plus cinq fois par seconde. Relier GP0 (TX) à ESP RX44, GP1 (RX) à ESP TX43 et les masses. La liaison fonctionne à 115200 bauds et les broches sont réglables dans `settings.toml`.
 
 Le Pico publie son état de liaison environ une fois par seconde dans les deux modes. Le tableau de bord peut ainsi détecter le Pico en production avant de demander le passage en développement. Le Pico écoute aussi en production. Le dossier `telemetry_esp32/` se compile séparément avec PlatformIO et reste sur le PC pendant une migration du Pico. Une trame JSON par ligne (1 024 octets maximum pour une commande) avec `type: "command"`, un `id` unique et une `action` permet de demander `start`, `mode` (champ `mode` à `dev` ou `prod`) ou `stop`. La réponse `ack` reprend l’identifiant et indique si la commande a été acceptée. Une mission active bloque le changement de mode. Un arrêt distant coupe le moteur, ferme la trappe et verrouille les départs jusqu’à un appui physique de deux secondes. L’interface indique en haut si les mesures sont actualisées en DEV ou en pause en PROD. `code_demo.py` permet de tester le dialogue avec des états fictifs.
 
 Au repos, le tableau de bord peut commander la trappe. Le bouton utilise `TRAPDOOR_OPEN_ANGLE`. Le curseur affiche 0–90° et transmet l’angle du servo après ajout de 90°. Pendant le glissement, le tableau de bord conserve la dernière consigne en attendant la confirmation précédente. Le Pico refuse la commande pendant une mission ou un arrêt d’urgence et ferme la trappe avant le départ.
+
+En Wi-Fi local, le curseur **Test moteur (PWM)** envoie une impulsion de 500 ms au repos lorsque la valeur est validée. La valeur 0 % coupe le test. Le Pico assure la coupure même si la page se déconnecte. Ce test n’enregistre aucune puissance dans les réglages de mission.
 
 Sous le résumé, le formulaire des paramètres de mission permet de régler les hauteurs d’ouverture, de fermeture et d’arrêt et les trois puissances PWM. Le Pico charge les valeurs affichées via la trame d’état et valide le lot au repos. Chaque repère peut utiliser les ultrasons, la luminosité ou les deux. Avec « Les deux (premier seuil) », le premier seuil confirmé déclenche la phase. « Validation des deux » exige que les ultrasons et la luminosité confirment le repère au même tour. Si le robot descend sous la fenêtre sans validation optique, la médiane doit aussi avoir atteint le seuil ultrasonique de la phase pour que le secours déclenche l’action. La télémétrie indique alors « secours ultrasons : validation optique absente ». En mode `light`, le Pico ignore les ultrasons pendant la phase et cherche le contraste sur tout le trajet. Le premier repère en mode `light` désactive aussi la vérification de hauteur avant le départ. Les fenêtres, les seuils et le nombre de confirmations se règlent depuis le formulaire. Le tableau de bord affiche la cause de chaque transition dans les deux modes et les deltas de mesure en développement. Le journal et son export TXT reprennent les mêmes seuils, deltas et confirmations pour chaque trame de diagnostic. Les modifications restent en mémoire jusqu’au redémarrage du Pico. Pour rendre une valeur permanente, modifier `settings.toml`.
 
@@ -51,7 +55,9 @@ La case **Vérifier la hauteur avant le départ** est cochée par défaut. Déco
 
 Par défaut, `ARMING_END_OFFSET_CM = 0`. Dès que trois mesures valides et cohérentes confirment que le robot est au-dessus de la fenêtre du premier repère, il passe en approche avec `MOTOR_POWER_BEFORE_RELEASE`. Un décalage positif réactive la descente à `MOTOR_POWER_ARMING` jusqu’à la hauteur du premier repère augmentée de ce décalage. Le formulaire permet de régler ces deux valeurs et le délai de validation initial.
 
-L’ESP enregistre jusqu’à 2 048 lignes pour la dernière mission, en DEV comme en PROD. Après la fin, le bouton de téléchargement fournit un TSV avec les mesures, les transitions, le résultat et une copie des paramètres au départ. L’enregistrement est en mémoire vive et est remplacé au départ de la mission suivante. Le nombre de lignes excédentaires figure dans l’export.
+L’ESP32 enregistre jusqu’à 2 048 lignes par mission, en DEV comme en PROD. En Wi-Fi local, les cinq dernières missions restent disponibles après redémarrage sous forme de TSV, de la plus récente à la plus ancienne. Chaque fichier indique les mesures, les transitions, le résultat, les paramètres de départ et les éventuelles lignes excédentaires.
+
+Le tableau de bord peut aussi exporter un `settings.toml` pour Télémétrie ou pour Classic. Il utilise les réglages appliqués et les autres paramètres lus sur le Pico.
 
 ## Installation
 
@@ -99,28 +105,29 @@ Les hauteurs saisies sont celles du câble au-dessus du sol. Le capteur est plac
 
 | Réglage | Valeur livrée | Rôle |
 |---|---:|---|
-| `START_PROPAGATION_HEIGHT` | 80 cm | Premier scotch, ouverture |
-| `END_PROPAGATION_HEIGHT` | 50 cm | Deuxième scotch, fermeture |
-| `STOP_PROPAGATION_HEIGHT` | 30 cm | Troisième repère et hauteur d'arrêt |
+| `START_PROPAGATION_HEIGHT` | 185 cm | Premier scotch, ouverture |
+| `END_PROPAGATION_HEIGHT` | 165 cm | Deuxième scotch, fermeture |
+| `STOP_PROPAGATION_HEIGHT` | 145 cm | Troisième repère et hauteur d'arrêt |
 | `SECURITY_LEEWAY` | 1 cm | Secours ultrasonique sous les deux premiers repères |
-| `BRIGHTNESS_DROP_DETECTION` | 30 % | Baisse lumineuse requise aux deux premiers repères |
-| `START_TRIGGER_MODE`, `END_TRIGGER_MODE`, `STOP_TRIGGER_MODE` | `"both"` | Source de chaque repère, `distance`, `light` ou `both` |
+| `BRIGHTNESS_WHITE_MAX_PERCENT` | 15 % | Signal maximal du blanc seul |
+| `BRIGHTNESS_DROP_DETECTION` | 30 % | Baisse du signal utilisée avec les séquences à deux bandes |
+| `START_TRIGGER_MODE`, `END_TRIGGER_MODE`, `STOP_TRIGGER_MODE` | `"both"` | Source de chaque repère, `distance`, `light`, `both` ou `dual` |
 | `STOP_DETECTION_MODE` | `"CONTRAST_OR_DISTANCE"` | Réglage historique utilisé si `STOP_TRIGGER_MODE` est absent |
-| `STOP_BRIGHTNESS_CHANGE_PERCENT` | 20 % | Variation lumineuse relative du troisième repère |
+| `STOP_BRIGHTNESS_CHANGE_PERCENT` | 20 % | Variation relative à l’arrêt pour le mode historique |
 | `DISTANCE_SAMPLES` | 3 | Médiane ultrasonique, taille imposée par l'algorithme |
 | `MAX_INVALID_READINGS` | 8 | Nombre de rejets successifs avant arrêt |
 | `MAX_HEIGHT_CHANGE_CM_PER_READING` | 10 cm | Seuil initial de cohérence |
 | `MAX_MEDIAN_JUMP_CM` | 20 cm | Plafond absolu des sauts de médiane |
 | `BRIGHTNESS_SAMPLES` | 20 | Historique de calibration optique |
 | `MIN_BRIGHTNESS_SAMPLES` | 5 | Minimum pour figer la référence |
-| `BRIGHTNESS_CONFIRM_SAMPLES` | 2 | Lectures consécutives pour confirmer un contraste |
+| `BRIGHTNESS_CONFIRM_SAMPLES` | 2 | Lectures consécutives pour confirmer et quitter un repère blanc |
 | `BRIGHTNESS_DETECTION_WINDOW` | 1 cm | Demi-largeur optique des deux premiers repères |
 | `STOP_BRIGHTNESS_DETECTION_WINDOW` | 2 cm | Demi-largeur optique du dernier repère |
 | `TRAPDOOR_OPEN_ANGLE` | 135° | Angle d'ouverture de la trappe |
 | `SENSOR_READ_INTERVAL_S` | 0,005 s | Pause demandée. Plafond théorique de 200 lectures/s avant le temps de lecture et de traitement |
 | `MAX_RUN_TIME_S` | 300 s | Limite temporelle globale de mission |
 
-**Ordre obligatoire :** `0 < STOP_PROPAGATION_HEIGHT < END_PROPAGATION_HEIGHT < START_PROPAGATION_HEIGHT <= 320`. Les trois zones de détection lumineuse ne doivent pas se chevaucher. Les hauteurs livrées sont provisoires. Si les clés sont absentes, `settings.py` utilise 20, 10 et 5 cm, ainsi qu’une limite de 120 s.
+L’ordre requis est `0 < STOP_PROPAGATION_HEIGHT < END_PROPAGATION_HEIGHT < START_PROPAGATION_HEIGHT <= 320`. Les trois zones de détection lumineuse ne doivent pas se chevaucher. Si les clés de hauteur sont absentes, `settings.py` utilise les mêmes cibles que le TOML livré, soit 185, 165 et 145 cm. La limite de durée de repli est de 120 s.
 
 `settings.py` lit les valeurs de `settings.toml` avec `supervisor.get_setting()`. La logique de validation est dans `Intelligence._configuration_error()`.
 

@@ -63,14 +63,27 @@ class SettingsTests(unittest.TestCase):
         self.assertIs(settings["start_button"].pin, board.GP28)
         self.assertIs(settings["brightness_sensor"].pin, board.GP26)
 
-    def test_tape_order_defaults_to_black_then_white(self):
+    def test_tape_order_defaults_to_white_only(self):
         with (ROOT / "settings.toml").open("rb") as config:
             values = tomllib.load(config)
-        self.assertEqual(values["TAPE_ORDER"], "black_white")
-        for overrides, expected in (({}, "black_white"), ({"TAPE_ORDER": "white_black"}, "white_black")):
+        self.assertEqual(values["TAPE_ORDER"], "white_only")
+        self.assertEqual(values["BRIGHTNESS_WHITE_MAX_PERCENT"], 15)
+        for overrides, expected in (({}, "white_only"), ({"TAPE_ORDER": "white_black"}, "white_black"),
+                                    ({"TAPE_ORDER": "black_white"}, "black_white")):
             with self.subTest(overrides=overrides):
                 _, settings = self.initialize_peripherals(overrides)
                 self.assertEqual(settings["TAPE_ORDER"], expected)
+                self.assertEqual(settings["BRIGHTNESS_WHITE_MAX_PERCENT"], 15)
+
+    def test_default_marker_heights_match_the_shipped_configuration(self):
+        with (ROOT / "settings.toml").open("rb") as config:
+            values = tomllib.load(config)
+        _, defaults = self.initialize_peripherals({})
+        keys = ("START_PROPAGATION_HEIGHT", "END_PROPAGATION_HEIGHT", "STOP_PROPAGATION_HEIGHT")
+        for key, height in zip(keys, (185, 165, 145)):
+            with self.subTest(key=key):
+                self.assertEqual(values[key], height)
+                self.assertEqual(defaults[key], height)
 
     def test_custom_pins_reach_peripheral_constructors(self):
         board, settings = self.initialize_peripherals({

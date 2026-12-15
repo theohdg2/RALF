@@ -55,9 +55,10 @@ class SimParameters:
     initial_height_cm: float = DEFAULT_INITIAL_HEIGHT_CM
     speed_at_100_cm_s: float = 2.0
     marker_half_width_cm: float = 0.6
-    cable_brightness: float = 60.0
-    black_marker_brightness: float = 20.0
-    final_marker_brightness: float = 90.0
+    cable_brightness: float | None = None
+    black_marker_brightness: float = 80.0
+    white_marker_brightness: float = 6.0
+    final_marker_brightness: float = 2.5
     final_marker: str = "bright"
     height_noise_cm: float = 0.25
     height_false_rate: float = 0.005
@@ -103,7 +104,7 @@ class FakeDistance:
 
 
 class FakeBrightness:
-    """Même interface que Sensor : valeur ADC entière de 0 à 65535."""
+    """Simule le contrat LDR avec une valeur entière de 0 à 65535."""
 
     def __init__(self, env):
         self.env = env
@@ -115,21 +116,17 @@ class FakeBrightness:
         h = e.height
         if (abs(h - c.START_PROPAGATION_HEIGHT) <= sim.marker_half_width_cm
                 or abs(h - c.END_PROPAGATION_HEIGHT) <= sim.marker_half_width_cm):
-            brightness = sim.black_marker_brightness
+            brightness = e.first_markers_brightness
         elif abs(h - c.STOP_PROPAGATION_HEIGHT) <= sim.marker_half_width_cm:
-            brightness = {
-                "bright": sim.final_marker_brightness,
-                "dark": sim.black_marker_brightness,
-                "none": sim.cable_brightness,
-            }[sim.final_marker]
+            brightness = e.stop_marker_brightness
         else:
-            brightness = sim.cable_brightness
+            brightness = e.cable_brightness
         brightness += e.rng.gauss(0.0, sim.brightness_noise_percent)
         if e.rng.random() < sim.brightness_false_rate:
             e.brightness_outliers += 1
             brightness = e.rng.uniform(0, 100)
         brightness = max(0.0, min(100.0, brightness))
-        return round((100 - brightness) * 4095 / 100) << 4
+        return round(brightness * 65535 / 100)
 
 
 class SimEnvironment:
@@ -137,6 +134,16 @@ class SimEnvironment:
         self.seed = seed
         self.cfg = cfg
         self.sim = sim
+        white_only = getattr(cfg, "TAPE_ORDER", "white_only") == "white_only"
+        self.cable_brightness = (sim.cable_brightness if sim.cable_brightness is not None
+                                 else 61.0 if white_only else 10.0)
+        self.first_markers_brightness = (sim.white_marker_brightness if white_only
+                                         else sim.black_marker_brightness)
+        self.stop_marker_brightness = {
+            "bright": sim.final_marker_brightness,
+            "dark": sim.black_marker_brightness,
+            "none": self.cable_brightness,
+        }[sim.final_marker]
         self.rng = random.Random(seed)
         self.height = sim.initial_height_cm
         self.t = 0.0

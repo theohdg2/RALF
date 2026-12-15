@@ -86,11 +86,19 @@ Le Pico démarre en **PROD**. Le tableau de bord et un appui long au repos perme
 - Les phases moteur sont armement, approche, largage et descente après fermeture. Avant la commande du moteur, le Pico vérifie trois mesures cohérentes au-dessus de la fenêtre du premier repère. Avec `ARMING_END_OFFSET_CM = 0`, la puissance d’approche s’applique dès cette validation.
 - Chaque transition indique sa source. En validation duale, un secours par hauteur après la fenêtre affiche « secours ultrasons : validation optique absente ».
 
+### Comparer les capteurs
+
+Dans **Comparaison des capteurs**, choisir **Ultrasons** ou **Luminosité** comme capteur pilote, puis utiliser **Lancer une comparaison**. Le capteur observé est déterminé automatiquement et sa mesure reste visible en lecture seule pendant l’essai. Seul le capteur pilote déclenche l’ouverture, la fermeture et l’arrêt. Cette sélection s’applique à cet essai uniquement. Le bouton **Lancer une mission** utilise les réglages de mission habituels.
+
+Le récapitulatif indique pour chaque repère le temps écoulé avant l’action et la détection du capteur observé. L’écart vaut **temps de détection observée − temps de l’action**. Un écart positif indique un retard du capteur observé. Une mesure ou une action absente ne donne aucun écart. Un écart absolu de 250 ms ou moins est affiché comme **quasi simultané**. La validation duale exige que les deux capteurs valident le même tour de mesure. Le récapitulatif indique si ce critère aurait été satisfait lors de l’action et quand il a été satisfait pour la première fois. Si une lecture ou une référence manque au moment de l’action, le résultat dual à cet instant est indiqué comme indéterminé. Le secours ultrasonique sous la fenêtre figure séparément. Le TSV de la mission contient le même rapport en JSON.
+
+La commande `start` d’une comparaison envoie `comparison: "distance"` ou `comparison: "light"`. Le bouton est disponible lorsque le Pico signale qu’il prend en charge ce mode. Le compte rendu final provient du Pico et n’est pas calculé à partir du rythme de rafraîchissement de la page.
+
 ## Commandes et réglages
 
 La case **Vérifier la hauteur avant le départ** est active par défaut. Lorsqu’elle est décochée, un départ passe directement en approche. Le Pico joue un bip bref à chaque lot de réglages accepté. Un refus ou une retransmission du même identifiant reste silencieux.
 
-Pour chaque repère configuré en **Luminosité uniquement**, le Pico confirme le contraste sans lire l’URM09. Le tableau de bord et le relevé ne reçoivent alors aucune mesure de hauteur pour cette phase. Si le premier repère utilise ce mode, le départ ne dépend pas de la case de vérification de hauteur. En l’absence de repère optique, la limite `MAX_RUN_TIME_S` reste active.
+En mission ordinaire, pour chaque repère configuré en **Luminosité uniquement**, le Pico confirme le contraste sans lire l’URM09. Le tableau de bord et le relevé ne reçoivent alors aucune mesure de hauteur pour cette phase. Si le premier repère utilise ce mode, le départ ne dépend pas de la case de vérification de hauteur. En l’absence de repère optique, la limite `MAX_RUN_TIME_S` reste active.
 
 | Commande UART | Comportement |
 |---|---|
@@ -98,9 +106,12 @@ Pour chaque repère configuré en **Luminosité uniquement**, le Pico confirme l
 | `stop` | Arrête le moteur, commande la fermeture de la trappe et verrouille les départs. Un nouvel appui continu sur le bouton physique réarme le Pico, après 2 s par défaut. |
 | `mode` | Change le mode au repos avec le champ `mode` à `dev` ou `prod`. |
 | `trapdoor` | Commande la trappe au repos. Sans champ `angle`, le Pico utilise l’ouverture configurée. Le curseur ajoute 90° avant l’envoi. |
+| `motor_test` | Teste le moteur au repos en Wi-Fi local. Le champ entier `power` va de 0 à 100 % PWM. |
 | `mission_settings` | Applique les réglages transmis dans `settings` si le lot est valide et que le robot est au repos. |
 
-Le formulaire regroupe les cibles, les quatre puissances PWM, les réglages d’armement, le décalage du capteur et les paramètres optiques. La source est réglable par repère : ultrasons seuls, luminosité seule, premier capteur confirmé ou validation des deux. L’ordre optique est réglé par défaut sur noir puis blanc et peut être inversé depuis le tableau de bord. Le contraste simple historique est aussi disponible. Les changements faits depuis le formulaire restent actifs jusqu’au redémarrage du Pico. Les valeurs permanentes se règlent dans `settings.toml`.
+Le formulaire regroupe les cibles, les quatre puissances PWM, les réglages d’armement, le décalage du capteur et les paramètres optiques. Pour chaque repère, on peut choisir les ultrasons seuls, la luminosité seule, le premier capteur confirmé ou la validation des deux. Le réglage optique livré est **Blanc seul**, avec un signal maximal de 15 % réglable dans le formulaire. Le menu propose aussi les deux ordres de bandes et le contraste simple historique. Les changements faits depuis le formulaire restent actifs jusqu’au redémarrage du Pico. Pour les conserver, télécharger l’export télémétrie et le copier comme `settings.toml` sur le Pico.
+
+Le curseur **Test moteur (PWM)** se trouve près de la commande de trappe. Le relâchement du curseur ou la validation au clavier demande une impulsion de 500 ms. La coupure est pilotée par le Pico, même si le navigateur ou la liaison se déconnecte. La commande à 0 % coupe seulement le test. Un départ ou un arrêt d’urgence coupe l’impulsion en priorité. Une impulsion active ne se renouvelle pas et les nouvelles commandes motrices ne sont pas retransmises automatiquement. Les puissances de mission restent indépendantes du curseur.
 
 ## Protocole UART
 
@@ -133,6 +144,10 @@ L’ESP peut renvoyer une commande avec le même identifiant s’il attend sa r�
 
 Le journal affiche les 200 derniers messages par défaut, y compris les seuils et deltas disponibles. Le menu **Lignes affichées** permet de choisir 50, 100, 200, 500 ou **Infini**. L’ESP32 conserve les 200 derniers messages. Un onglet peut afficher davantage de lignes en gardant les messages reçus pendant son ouverture. Recharger la page, redémarrer l’ESP32 ou effacer le journal réinitialise cet historique local. Le **Défilement automatique** rejoint les derniers messages et le bouton **Exporter en TXT** exporte les lignes affichées en texte et en JSON.
 
-L’ESP conserve séparément en **RAM** jusqu’à **2 048 lignes** de la dernière mission en DEV ou PROD. Après la fin de mission, **Télécharger la mission (TSV)** produit un fichier tabulé avec les mesures, les transitions, le résultat, les réglages au départ et le nombre de lignes excédentaires. Le relevé est remplacé au départ suivant et disparaît si l’ESP redémarre.
+L’ESP32 collecte jusqu’à **2 048 lignes** en RAM pendant chaque mission en DEV ou PROD. En Wi-Fi local, il archive le TSV en mémoire flash à la fin de la mission. La liste présente les **cinq dernières missions**, de la plus récente à la plus ancienne. Une fois le nouveau fichier écrit et vérifié, l’ESP32 supprime le plus ancien. Le bouton de dernière mission reste utilisable au repos, y compris si l’archivage échoue.
+
+Le nom du fichier contient l’heure de départ en UTC et un numéro de mission. La liste convertit l’heure dans le fuseau du navigateur. Le tableau de bord transmet son horloge à l’ESP32 sans connexion Internet. Une mission sans heure disponible reçoit un nom `sans-date`. L’ordre repose sur le numéro de mission et reste cohérent si l’horloge change. Le stockage est initialisé automatiquement sur une partition vierge. Un échec de stockage s’affiche dans le tableau de bord.
+
+Près du bouton **Appliquer les réglages**, **Exporter pour Télémétrie** et **Exporter pour Classic** téléchargent chacun un `settings.toml` destiné à la version indiquée. L’export utilise le fichier du Pico et ses réglages de mission actuellement appliqués. La version Classic conserve les broches et les paramètres communs et retire les options propres à la télémétrie. Le Pico doit disposer de la version de `telemetry.py` qui gère ces demandes. L’export se fait au repos et laisse le fichier du Pico en place.
 
 Pour la logique de décision et le diagnostic des tests, voir [Intelligence embarquée](intelligence.md).
